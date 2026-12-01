@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace App\Modules\Media\Tests\Support;
 
-use App\Modules\Media\Storage\MultipartUploads;
+use App\Modules\Media\Storage\ObjectStorage;
 use App\Modules\Media\Storage\StorageFailed;
 
 /**
  * Object storage for tests. Parts are "uploaded" by calling putPart(), as the browser
  * would with a signed URL; complete() checks the ETags like S3 does.
  */
-final class InMemoryMultipartUploads implements MultipartUploads
+final class InMemoryObjectStorage implements ObjectStorage
 {
     /** @var array<string, array{bucket: string, key: string, type: string, parts: array<int, int>}> */
     public array $uploads = [];
@@ -25,7 +25,44 @@ final class InMemoryMultipartUploads implements MultipartUploads
     /** @var list<string> */
     public array $aborted = [];
 
+    /** @var array<string, string> "bucket/key" => bytes, for objects a test put() */
+    public array $contents = [];
+
     private int $next = 0;
+
+    /** An object with real bytes, as if uploaded (for the scan). */
+    public function put(string $bucket, string $key, string $bytes): void
+    {
+        $this->objects["{$bucket}/{$key}"] = strlen($bytes);
+        $this->contents["{$bucket}/{$key}"] = $bytes;
+    }
+
+    public function has(string $bucket, string $key): bool
+    {
+        return isset($this->objects["{$bucket}/{$key}"]);
+    }
+
+    public function download(string $bucket, string $key, string $localPath): void
+    {
+        if (! $this->has($bucket, $key)) {
+            throw StorageFailed::because('NoSuchKey');
+        }
+
+        file_put_contents($localPath, $this->contents["{$bucket}/{$key}"] ?? '');
+    }
+
+    public function copy(string $fromBucket, string $fromKey, string $toBucket, string $toKey): void
+    {
+        if (! $this->has($fromBucket, $fromKey)) {
+            throw StorageFailed::because('NoSuchKey');
+        }
+
+        $this->objects["{$toBucket}/{$toKey}"] = $this->objects["{$fromBucket}/{$fromKey}"];
+
+        if (isset($this->contents["{$fromBucket}/{$fromKey}"])) {
+            $this->contents["{$toBucket}/{$toKey}"] = $this->contents["{$fromBucket}/{$fromKey}"];
+        }
+    }
 
     public function start(string $bucket, string $key, string $contentType): string
     {
@@ -85,6 +122,6 @@ final class InMemoryMultipartUploads implements MultipartUploads
 
     public function delete(string $bucket, string $key): void
     {
-        unset($this->objects["{$bucket}/{$key}"]);
+        unset($this->objects["{$bucket}/{$key}"], $this->contents["{$bucket}/{$key}"]);
     }
 }

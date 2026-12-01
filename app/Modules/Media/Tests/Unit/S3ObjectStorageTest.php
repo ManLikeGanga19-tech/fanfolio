@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use App\Modules\Media\Storage\S3MultipartUploads;
+use App\Modules\Media\Storage\S3ObjectStorage;
 use App\Modules\Media\Storage\StorageFailed;
 use Aws\CommandInterface;
 use Aws\MockHandler;
@@ -36,7 +36,7 @@ function s3Error(string $code, int $status): Closure
 
 beforeEach(function (): void {
     $this->mock = new MockHandler;
-    $this->storage = new S3MultipartUploads(s3Client('http://minio:9000', $this->mock), s3Client('http://localhost:9000'));
+    $this->storage = new S3ObjectStorage(s3Client('http://minio:9000', $this->mock), s3Client('http://localhost:9000'));
 });
 
 it('starts an upload with the content type and returns its id', function (): void {
@@ -120,9 +120,9 @@ it('builds both clients from config', function (): void {
         'fanfolio.media.storage.browser_endpoint' => 'http://localhost:9000',
     ]);
 
-    $url = S3MultipartUploads::fromConfig()->signPart('fanfolio-ingest', 'k', 'up-1', 1, 60);
+    $url = S3ObjectStorage::fromConfig()->signPart('fanfolio-ingest', 'k', 'up-1', 1, 60);
     expect($url)->toStartWith('http://localhost:9000/fanfolio-ingest/k?');
 
     config(['fanfolio.media.storage.browser_endpoint' => '']);
-    expect(S3MultipartUploads::fromConfig()->signPart('fanfolio-ingest', 'k', 'up-1', 1, 60))->toStartWith('http://minio:9000/');
+    expect(S3ObjectStorage::fromConfig()->signPart('fanfolio-ingest', 'k', 'up-1', 1, 60))->toStartWith('http://minio:9000/');
 });

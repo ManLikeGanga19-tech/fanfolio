@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace App\Modules\Media\Storage;
 
 /**
- * Multipart uploads straight from the browser to object storage (spec "Direct upload"),
- * so files never pass through the app servers. R2 in production, MinIO locally; tests
- * use an in-memory copy. Private to the Media module.
+ * The media buckets: multipart uploads straight from the browser (spec "Direct upload"),
+ * so files never pass through the app servers, and the worker's reads, copies and deletes.
+ * R2 in production, MinIO locally; tests use an in-memory copy. Private to the Media module.
  */
-interface MultipartUploads
+interface ObjectStorage
 {
     /** Starts an upload and returns its upload id. */
     public function start(string $bucket, string $key, string $contentType): string;
@@ -34,4 +34,18 @@ interface MultipartUploads
 
     /** Deletes an object. Safe to call when it is already gone. */
     public function delete(string $bucket, string $key): void;
+
+    /**
+     * Streams an object to a local file (the media worker's scratch space).
+     *
+     * @throws StorageFailed when the object cannot be read
+     */
+    public function download(string $bucket, string $key, string $localPath): void;
+
+    /**
+     * Copies an object to another bucket, storage side (nothing passes through the app).
+     *
+     * @throws StorageFailed when storage refuses
+     */
+    public function copy(string $fromBucket, string $fromKey, string $toBucket, string $toKey): void;
 }
