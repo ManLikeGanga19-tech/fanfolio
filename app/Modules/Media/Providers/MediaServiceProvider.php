@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace App\Modules\Media\Providers;
 
+use App\Modules\Media\Actions\ReviewMedia;
 use App\Modules\Media\Console\AbortStaleUploads;
 use App\Modules\Media\Console\RequeueScans;
 use App\Modules\Media\Contracts\AbuseHashMatcher;
 use App\Modules\Media\Contracts\ContentClassifier;
 use App\Modules\Media\Contracts\DrmLicenseService;
 use App\Modules\Media\Contracts\MalwareScanner;
+use App\Modules\Media\Contracts\MediaReview;
 use App\Modules\Media\Events\MediaUploaded;
 use App\Modules\Media\Gateways\Fake\FakeAbuseHashMatcher;
 use App\Modules\Media\Gateways\Fake\FakeContentClassifier;
@@ -46,6 +48,7 @@ final class MediaServiceProvider extends ModuleServiceProvider
         $this->bindDriver(AbuseHashMatcher::class, 'abuse_hash', ['fake' => FakeAbuseHashMatcher::class]);
         $this->bindDriver(ContentClassifier::class, 'classifier', ['fake' => FakeContentClassifier::class]);
         $this->app->singleton(ObjectStorage::class, static fn (): ObjectStorage => S3ObjectStorage::fromConfig());
+        $this->app->bind(MediaReview::class, ReviewMedia::class);
     }
 
     public function boot(): void

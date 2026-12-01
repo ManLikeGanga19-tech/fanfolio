@@ -124,4 +124,34 @@ final class InMemoryObjectStorage implements ObjectStorage
     {
         unset($this->objects["{$bucket}/{$key}"], $this->contents["{$bucket}/{$key}"]);
     }
+
+    /** @var array<string, string> "bucket/key" => content type, for objects upload() stored */
+    public array $types = [];
+
+    public function upload(string $bucket, string $key, string $localPath, string $contentType): void
+    {
+        $this->put($bucket, $key, (string) file_get_contents($localPath));
+        $this->types["{$bucket}/{$key}"] = $contentType;
+    }
+
+    public function read(string $bucket, string $key): ?string
+    {
+        return $this->has($bucket, $key) ? ($this->contents["{$bucket}/{$key}"] ?? '') : null;
+    }
+
+    /** @return list<string> keys in a bucket, for assertions */
+    public function keysIn(string $bucket): array
+    {
+        $keys = [];
+
+        foreach (array_keys($this->objects) as $path) {
+            if (str_starts_with($path, $bucket.'/')) {
+                $keys[] = substr($path, strlen($bucket) + 1);
+            }
+        }
+
+        sort($keys);
+
+        return $keys;
+    }
 }

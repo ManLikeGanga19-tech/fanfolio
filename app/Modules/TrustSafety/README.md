@@ -53,3 +53,7 @@ A decision note is required and goes to the audit log only. Nobody decides a cas
 - `ChildSafetyResponse`: a known child-abuse hash match bans the uploader permanently at once; an apparent minor suspends the account for review; a banned person passing an ID check on a new account is banned too; a sign-up from a banned account's network opens a "Blocklist match" case.
 - `PermanentBan`: bans, signs out, adds the person to Identity's blocklist, dispatches `UserBanned` with `permanent: true` (Creators adds the creator ID documents). Admins only by hand ("Permanent ban (child safety)" on cases that may involve a minor); `LiftRestriction` refuses it.
 - Reporting to the authorities stays `[LEGAL TEXT]` until the legal entity is set.
+
+## Files in review (M4 PR 2c)
+
+The moderation board shows a file waiting for review (canvas AdminModeration): the blurred still, "Reveal (logged)" (audited `media.revealed`; the clear stills open for that moderator for 10 minutes), the classifier signal, and the decisions Approve, Remove, Remove + strike (`approve_media`, `remove_media`, `remove_media_strike`). Stills are served by `CaseMediaController` inside the admin panel's guard (`filament.admin.moderation.media`) with `Cache-Control: no-store`.

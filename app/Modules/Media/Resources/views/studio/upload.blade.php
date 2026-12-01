@@ -53,6 +53,7 @@
                     // What the scan found, in the creator's words (M4 PR 2a). A quarantine says no more.
                     $rejected = match ($file->failure) {
                         'malware' => 'This file failed the security scan and was deleted.',
+                        'removed_by_moderator' => "A moderator removed this file. It can't be used on FanFolio.",
                         'type_mismatch' => "This file isn't the type its name says. Export it again and upload it.",
                         default => "We couldn't read this file. Export it as MP4, JPG, PNG or MP3 and upload it again.",
                     };
