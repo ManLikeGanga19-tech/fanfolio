@@ -17,6 +17,8 @@ use App\Modules\Media\Models\MediaAsset;
 use App\Modules\Media\Storage\ObjectStorage;
 use App\Modules\Media\Support\MediaProbe;
 use App\Modules\Media\Support\PerceptualHash;
+use App\Modules\Media\Support\ProbedMedia;
+use App\Modules\Media\Support\ReviewPreviews;
 use App\Modules\Media\Support\UnreadableMedia;
 use Illuminate\Support\Facades\DB;
 
@@ -46,6 +48,7 @@ final readonly class ScanMedia
         private ContentClassifier $classifier,
         private MediaProbe $probe,
         private AuditLog $audit,
+        private ReviewPreviews $previews,
     ) {}
 
     public function handle(string $mediaId): void
@@ -135,7 +138,7 @@ final readonly class ScanMedia
                 return;
             }
 
-            $this->review($asset, MediaNeedsReview::DUPLICATE, $details + ['phash' => $phashes[0] ?? null, 'scan' => $scan + ['duplicate_of' => $existing->id]]);
+            $this->review($asset, MediaNeedsReview::DUPLICATE, $details + ['phash' => $phashes[0] ?? null, 'scan' => $scan + ['duplicate_of' => $existing->id]], $path, $probed);
 
             return;
         }
@@ -148,7 +151,7 @@ final readonly class ScanMedia
 
         match ($class->verdict) {
             ClassifierVerdict::Block => $this->quarantine($asset, MediaQuarantined::APPARENT_MINOR, $scan, null, $details),
-            ClassifierVerdict::Review => $this->review($asset, MediaNeedsReview::CLASSIFIER, $details + ['scan' => $scan]),
+            ClassifierVerdict::Review => $this->review($asset, MediaNeedsReview::CLASSIFIER, $details + ['scan' => $scan], $path, $probed),
             ClassifierVerdict::Allow => $this->pass($asset, $details + ['scan' => $scan]),
         };
     }
@@ -162,9 +165,16 @@ final readonly class ScanMedia
         });
     }
 
-    /** @param  array<string, mixed>  $attributes */
-    private function review(MediaAsset $asset, string $reason, array $attributes): void
+    /**
+     * A person must look: the stills they review from are made first (M4 PR 2c).
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    private function review(MediaAsset $asset, string $reason, array $attributes, string $path, ProbedMedia $probed): void
     {
+        $scan = is_array($attributes['scan'] ?? null) ? $attributes['scan'] : [];
+        $attributes['scan'] = $scan + ['review_frames' => $this->previews->make($asset->id, $path, $probed)];
+
         DB::transaction(function () use ($asset, $reason, $attributes): void {
             $this->finish($asset, MediaStatus::Review, $attributes + ['failure' => $reason]);
             $this->audit->record('media.review', null, 'media_asset', $asset->id, ['owner' => $asset->owner_id, 'reason' => $reason]);

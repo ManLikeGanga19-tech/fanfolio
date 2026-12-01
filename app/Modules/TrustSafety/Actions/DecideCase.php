@@ -7,6 +7,8 @@ namespace App\Modules\TrustSafety\Actions;
 use App\Modules\Audit\Contracts\AuditLog;
 use App\Modules\Identity\Contracts\Accounts;
 use App\Modules\Identity\Contracts\StaffAbility;
+use App\Modules\Media\Contracts\Data\ReviewDetails;
+use App\Modules\Media\Contracts\MediaReview;
 use App\Modules\TrustSafety\Contracts\RestrictionReason;
 use App\Modules\TrustSafety\Enums\CaseDecision;
 use App\Modules\TrustSafety\Enums\CaseStatus;
@@ -31,6 +33,7 @@ final readonly class DecideCase
         private Strikes $strikes,
         private SuspendAccount $suspend,
         private PermanentBan $permanentBan,
+        private MediaReview $media,
         private AuditLog $audit,
     ) {}
 
@@ -82,6 +85,10 @@ final readonly class DecideCase
 
             $reason ??= $case->reason->restriction();
 
+            if ($decision->isAboutMedia()) {
+                $this->decideOnMedia($case, $staffId, $decision, $reason, $note);
+            }
+
             match ($decision) {
                 CaseDecision::Strike => $this->strikes->give($case->target_user_id, $staffId, $reason, $note),
                 CaseDecision::Suspend => $this->suspend->handle($case->target_user_id, $staffId, $days ?? 0, $reason, $note),
@@ -108,5 +115,28 @@ final readonly class DecideCase
 
             return $case;
         });
+    }
+
+    /**
+     * M4 PR 2c: approve or remove the file a media-scan case is about. Only while it waits
+     * for review; "Remove + strike" also gives the account a strike.
+     */
+    private function decideOnMedia(ModerationCase $case, string $staffId, CaseDecision $decision, RestrictionReason $reason, string $note): void
+    {
+        if ($case->target_media_id === null || ! $this->media->details($case->target_media_id) instanceof ReviewDetails) {
+            throw new TrustSafetyException('This file is no longer waiting for review.', 'case');
+        }
+
+        if ($decision === CaseDecision::ApproveMedia) {
+            $this->media->approve($case->target_media_id, $staffId);
+
+            return;
+        }
+
+        $this->media->remove($case->target_media_id, $staffId);
+
+        if ($decision === CaseDecision::RemoveMediaStrike) {
+            $this->strikes->give($case->target_user_id, $staffId, $reason, $note);
+        }
     }
 }

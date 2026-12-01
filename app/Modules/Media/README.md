@@ -34,3 +34,7 @@ Every quarantine, review and rejection is audited. Trust & Safety opens a case f
 Fakes for local walk-throughs: `FakeMalwareScanner` flags files holding the EICAR test string; `FakeContentClassifier` reads `FANFOLIO-FAKE-CLASSIFIER:review` or `:block` in the file; `FANFOLIO_FAKE_ABUSE_HASHES` lists known-safe test hashes to treat as matches.
 
 See `docs/backend-spec.md` for the module's rules.
+
+## Review (M4 PR 2c)
+
+When the scan sends a file to review, `Support\ReviewPreviews` (media worker, FFmpeg) stores `review/{id}/blurred.jpg` and up to four `review/{id}/frame-N.jpg` (at most 640 px) in the private media bucket. Quarantined files never get any. `Contracts\MediaReview` (`Actions\ReviewMedia`): `details()`, `still()` (only while in review), `approve()` (to processing, `MediaScanned`), `remove()` (rejected, `removed_by_moderator`, original deleted). Both delete the stills and are audited.

@@ -101,6 +101,42 @@
                         </div>
                     </div>
 
+                    {{-- M4 PR 2c, canvas "Blurred preview" / "Reveal (logged)": a file waiting for review. --}}
+                    @if ($media !== null)
+                        <div class="flex flex-col gap-3">
+                            @if ($media->frames === 0)
+                                <div class="flex h-56 items-center justify-center rounded-md bg-bg text-small text-ink-muted">{{ $media->kind === 'audio' ? 'Audio file: there is no picture to review.' : 'No preview could be made of this file.' }}</div>
+                            @elseif ($revealed)
+                                <div class="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-2" aria-label="Revealed stills">
+                                    @for ($i = 0; $i < $media->frames; $i++)
+                                        <img src="{{ route('filament.admin.moderation.media', ['case' => $detail->id, 'still' => 'frame-'.$i]) }}" alt="Still {{ $i + 1 }} of {{ $media->frames }}" class="w-full rounded-md bg-bg object-contain" loading="lazy">
+                                    @endfor
+                                </div>
+                                <p class="text-small text-warning">Revealed for you. Logged in the audit log.</p>
+                            @else
+                                <div class="relative flex h-56 flex-col items-center justify-center gap-2.5 overflow-hidden rounded-md bg-bg">
+                                    <img src="{{ route('filament.admin.moderation.media', ['case' => $detail->id, 'still' => 'blurred']) }}" alt="" class="absolute inset-0 size-full object-cover opacity-70">
+                                    <strong class="relative">Blurred preview</strong>
+                                    <span class="relative">{{ $this->revealAction }}</span>
+                                </div>
+                            @endif
+                            <div class="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-3">
+                                <div class="rounded-md bg-surface-raised p-3">
+                                    <p class="text-small text-ink-muted">Signal</p>
+                                    @if ($media->copyOfAnotherCreator)
+                                        <p class="font-semibold">Same file as another creator's upload</p>
+                                    @else
+                                        <p class="font-semibold">Classifier unsure · minor {{ intdiv((int) $media->apparentMinorBps, 100) }}% · nudity {{ intdiv((int) $media->nudityBps, 100) }}%</p>
+                                    @endif
+                                </div>
+                                <div class="rounded-md bg-surface-raised p-3">
+                                    <p class="text-small text-ink-muted">File</p>
+                                    <p class="font-semibold">{{ ucfirst($media->kind === 'image' ? 'photo' : $media->kind) }} · not yet published</p>
+                                </div>
+                            </div>
+                        </div>
+                    @endif
+
                     @if ($reportReasons !== [])
                         <ul class="flex flex-wrap gap-2" aria-label="What reporters chose">
                             @foreach ($reportReasons as $label => $count)
@@ -157,7 +193,7 @@
                             @error('note')<p id="case-note-error" class="text-small text-danger">{{ $message }}</p>@enderror
                         </div>
 
-                        @if ($canDecide && ! $bannedForGood)
+                        @if ($canDecide && ! $bannedForGood && $media === null)
                             <fieldset class="flex flex-wrap items-center gap-3">
                                 <legend class="mb-1.5 text-sm font-semibold">Suspend for</legend>
                                 @foreach ($dayOptions as $option)
@@ -173,6 +209,14 @@
                         <div class="flex flex-wrap gap-2.5">
                             @if ($canDecide && $bannedForGood)
                                 {{ $this->dismissAction }}
+                            @elseif ($canDecide && $media !== null)
+                                {{-- Canvas AdminModeration: decisions on the file. --}}
+                                {{ $this->approveMediaAction }}
+                                {{ $this->removeMediaAction }}
+                                {{ $this->removeMediaStrikeAction }}
+                                @if ($detail->reason === \App\Modules\TrustSafety\Enums\ReportReason::Minor && \Illuminate\Support\Facades\Gate::allows(\App\Modules\Identity\Contracts\StaffAbility::BanUser->value))
+                                    {{ $this->permanentBanAction }}
+                                @endif
                             @elseif ($canDecide)
                                 {{ $this->dismissAction }}
                                 {{ $this->warnAction }}

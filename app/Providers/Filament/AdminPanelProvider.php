@@ -13,6 +13,7 @@ use App\Modules\Identity\Http\Middleware\EnsureAdminAccess;
 use App\Modules\Identity\Http\Middleware\EnsureDeviceActive;
 use App\Modules\TrustSafety\Filament\Admin\ModerationBoard;
 use App\Modules\TrustSafety\Filament\Admin\UsersBoard;
+use App\Modules\TrustSafety\Http\Controllers\CaseMediaController;
 use App\Modules\Wallet\Filament\Admin\Disputes;
 use App\Modules\Wallet\Filament\Admin\PayoutReviews;
 use Filament\Enums\ThemeMode;
@@ -30,6 +31,7 @@ use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\HtmlString;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 
@@ -94,6 +96,12 @@ final class AdminPanelProvider extends PanelProvider
                 // A session whose device was signed out ends here first.
                 EnsureDeviceActive::class,
                 EnsureAdminAccess::class,
-            ]);
+            ])
+            // M4 PR 2c: review stills for the moderation queue, behind the panel's own guard.
+            ->authenticatedRoutes(static function (): void {
+                Route::get('moderation/cases/{case}/media/{still}', CaseMediaController::class)
+                    ->where('still', 'blurred|frame-[0-9]')
+                    ->name('moderation.media');
+            });
     }
 }

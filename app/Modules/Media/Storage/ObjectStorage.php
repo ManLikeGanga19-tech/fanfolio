@@ -48,4 +48,14 @@ interface ObjectStorage
      * @throws StorageFailed when storage refuses
      */
     public function copy(string $fromBucket, string $fromKey, string $toBucket, string $toKey): void;
+
+    /**
+     * Stores a local file the worker made (a preview, later a rendition).
+     *
+     * @throws StorageFailed when storage refuses
+     */
+    public function upload(string $bucket, string $key, string $localPath, string $contentType): void;
+
+    /** A small object's bytes (a preview still), or null when it does not exist. */
+    public function read(string $bucket, string $key): ?string;
 }

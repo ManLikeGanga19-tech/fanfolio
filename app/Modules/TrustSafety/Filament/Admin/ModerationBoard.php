@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Modules\TrustSafety\Filament\Admin;
 
+use App\Modules\Audit\Contracts\AuditLog;
 use App\Modules\Creators\Contracts\CreatorPages;
 use App\Modules\Identity\Contracts\AccountDirectory;
 use App\Modules\Identity\Contracts\Accounts;
 use App\Modules\Identity\Contracts\StaffAbility;
+use App\Modules\Media\Contracts\MediaReview;
 use App\Modules\TrustSafety\Actions\AssignCase;
 use App\Modules\TrustSafety\Actions\DecideCase;
 use App\Modules\TrustSafety\Actions\Strikes;
@@ -27,6 +29,7 @@ use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Contracts\Session\Session;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Url;
@@ -34,8 +37,9 @@ use Livewire\Attributes\Url;
 /**
  * Canvas board AdminModeration (plan M8a, use cases 25–27 and 29): the queue with tabs
  * by source, oldest first with anything that may involve a minor on top, a detail pane
- * and the decisions. Reporters stay anonymous. Content cases (blurred preview, reveal,
- * remove) arrive with posts in M4; hash-match, AI, consent and leak cases with M4 and M7.
+ * and the decisions. Reporters stay anonymous. Files the media scan sent to review show
+ * a blurred preview, "Reveal (logged)", and Approve / Remove / Remove + strike (M4 PR 2c);
+ * hash-match files are never shown. Consent and leak cases arrive with M7 and M8.
  */
 final class ModerationBoard extends Page
 {
@@ -67,6 +71,18 @@ final class ModerationBoard extends Page
     public string $note = '';
 
     public int $days = 1;
+
+    /** Clear stills stay open this long after "Reveal (logged)". */
+    public const int REVEAL_MINUTES = 10;
+
+    private const string REVEAL_KEY = 'moderation.revealed.';
+
+    public static function isRevealed(Session $session, string $caseId): bool
+    {
+        $until = $session->get(self::REVEAL_KEY.$caseId);
+
+        return is_int($until) && $until > now()->getTimestamp();
+    }
 
     public static function canAccess(): bool
     {
@@ -181,6 +197,11 @@ final class ModerationBoard extends Page
             'reasons' => RestrictionReason::options(),
             'defaultReason' => $detail?->reason->restriction()->value,
             'dayOptions' => Gate::allows(StaffAbility::SuspendUserLong->value) ? SuspendAccount::DAYS : [1, 7],
+            // M4 PR 2c: the file a media-scan case is about, while it waits for review.
+            'media' => $detail instanceof ModerationCase && $detail->isPending() && $detail->target_media_id !== null
+                ? app(MediaReview::class)->details($detail->target_media_id)
+                : null,
+            'revealed' => $detail instanceof ModerationCase && self::isRevealed(app(Session::class), $detail->id),
         ];
     }
 
@@ -262,6 +283,48 @@ final class ModerationBoard extends Page
             'Ban permanently',
             'danger',
         )->name('permanentBan');
+    }
+
+    /** Canvas "Reveal (logged)": the clear stills, for this moderator, for 10 minutes. */
+    public function revealAction(): Action
+    {
+        return Action::make('reveal')
+            ->label('Reveal (logged)')
+            ->color('gray')
+            ->requiresConfirmation()
+            ->modalHeading('Reveal this file?')
+            ->modalDescription('You will see it unblurred for '.self::REVEAL_MINUTES.' minutes. Your name and the time are saved to the audit log.')
+            ->modalSubmitActionLabel('Reveal')
+            ->action(function (): void {
+                $case = $this->detail();
+                $staff = auth()->id();
+
+                if (! $case instanceof ModerationCase || $case->target_media_id === null || ! is_string($staff)) {
+                    return;
+                }
+
+                session()->put(self::REVEAL_KEY.$case->id, now()->addMinutes(self::REVEAL_MINUTES)->getTimestamp());
+                app(AuditLog::class)->record('media.revealed', $staff, 'moderation_case', $case->id, ['media' => $case->target_media_id]);
+                Notification::make()->title('Revealed for '.self::REVEAL_MINUTES.' minutes. Logged.')->success()->send();
+            });
+    }
+
+    public function approveMediaAction(): Action
+    {
+        return $this->decision(CaseDecision::ApproveMedia, 'Approve this file?', 'It goes on to processing and can be used. Your note is saved to the audit log.', 'Approve', 'gray')
+            ->name('approveMedia');
+    }
+
+    public function removeMediaAction(): Action
+    {
+        return $this->decision(CaseDecision::RemoveMedia, 'Remove this file?', 'It is deleted and can never be used. The creator sees that a moderator removed it.', 'Remove', 'gray')
+            ->name('removeMedia');
+    }
+
+    public function removeMediaStrikeAction(): Action
+    {
+        return $this->decision(CaseDecision::RemoveMediaStrike, 'Remove this file and give a strike?', 'It is deleted, and the account gets a strike with the reason category. Three strikes flag the account for a ban decision.', 'Remove + strike', 'danger')
+            ->name('removeMediaStrike');
     }
 
     public function escalateAction(): Action

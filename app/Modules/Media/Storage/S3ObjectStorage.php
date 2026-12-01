@@ -6,6 +6,7 @@ namespace App\Modules\Media\Storage;
 
 use Aws\S3\Exception\S3Exception;
 use Aws\S3\S3Client;
+use Psr\Http\Message\StreamInterface;
 
 /**
  * S3-compatible storage: Cloudflare R2 in production, MinIO locally.
@@ -142,6 +143,30 @@ final readonly class S3ObjectStorage implements ObjectStorage
             ]);
         } catch (S3Exception $e) {
             throw StorageFailed::because('could not copy the object', $e);
+        }
+    }
+
+    public function upload(string $bucket, string $key, string $localPath, string $contentType): void
+    {
+        try {
+            $this->server->putObject(['Bucket' => $bucket, 'Key' => $key, 'SourceFile' => $localPath, 'ContentType' => $contentType]);
+        } catch (S3Exception $e) {
+            throw StorageFailed::because('could not store the object', $e);
+        }
+    }
+
+    public function read(string $bucket, string $key): ?string
+    {
+        try {
+            $body = $this->server->getObject(['Bucket' => $bucket, 'Key' => $key])->get('Body');
+
+            return $body instanceof StreamInterface ? (string) $body : (is_string($body) ? $body : '');
+        } catch (S3Exception $e) {
+            if ($e->getStatusCode() === 404) {
+                return null;
+            }
+
+            throw StorageFailed::because('could not read the object', $e);
         }
     }
 }
