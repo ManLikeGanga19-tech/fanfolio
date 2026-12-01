@@ -129,7 +129,19 @@
                             <p class="mt-2">{{ $detail->decision_note }}</p>
                         </div>
                     @else
-                        <div class="flex flex-col gap-1.5">
+                        @php
+                            // D-30: an account banned for good needs no more account decisions;
+                            // the case stays open only to record what was done (and reported).
+                            $bannedForGood = app(\App\Modules\Identity\Contracts\IdentityBlocklist::class)->isPermanentlyBanned($detail->target_user_id);
+                        @endphp
+                        @if ($bannedForGood)
+                            <div class="rounded-md border border-danger bg-surface-raised p-4 text-sm" role="status">
+                                <p class="font-semibold text-danger">This account is permanently banned (child safety).</p>
+                                <p class="mt-1 text-ink-muted">Their email, phone and ID can never open a FanFolio account again. Reporting to the authorities: {{ config('fanfolio.legal.legal_text') }}</p>
+                                <p class="mt-1 text-ink-muted">Close the case with a note once the reporting steps are done.</p>
+                            </div>
+                        @endif
+                        <div @class(['flex flex-col gap-1.5', 'hidden' => $bannedForGood])>
                             <label for="case-reason" class="text-sm font-semibold">Reason category (for warn, strike and suspend)</label>
                             <select id="case-reason" wire:model="reason" class="h-11 rounded-md border border-border-strong bg-surface-raised px-3 text-ink">
                                 <option value="">{{ $reasons[$defaultReason] ?? 'Choose…' }} (from the case)</option>
@@ -145,7 +157,7 @@
                             @error('note')<p id="case-note-error" class="text-small text-danger">{{ $message }}</p>@enderror
                         </div>
 
-                        @if ($canDecide)
+                        @if ($canDecide && ! $bannedForGood)
                             <fieldset class="flex flex-wrap items-center gap-3">
                                 <legend class="mb-1.5 text-sm font-semibold">Suspend for</legend>
                                 @foreach ($dayOptions as $option)
@@ -159,11 +171,17 @@
                         @error('staff')<p class="text-small text-danger">{{ $message }}</p>@enderror
 
                         <div class="flex flex-wrap gap-2.5">
-                            @if ($canDecide)
+                            @if ($canDecide && $bannedForGood)
+                                {{ $this->dismissAction }}
+                            @elseif ($canDecide)
                                 {{ $this->dismissAction }}
                                 {{ $this->warnAction }}
                                 {{ $this->strikeAction }}
                                 {{ $this->suspendAction }}
+                                {{-- D-30: only admins, only where a minor may be involved. --}}
+                                @if ($detail->reason === \App\Modules\TrustSafety\Enums\ReportReason::Minor && \Illuminate\Support\Facades\Gate::allows(\App\Modules\Identity\Contracts\StaffAbility::BanUser->value))
+                                    {{ $this->permanentBanAction }}
+                                @endif
                             @endif
                             @if ($detail->status !== CaseStatus::Escalated)
                                 {{ $this->escalateAction }}

@@ -252,6 +252,18 @@ final class ModerationBoard extends Page
             ->label(fn (): string => 'Suspend '.$this->days.' '.($this->days === 1 ? 'day' : 'days'));
     }
 
+    /** D-30: child abuse confirmed. Admins only (D-18); the ban can never be lifted. */
+    public function permanentBanAction(): Action
+    {
+        return $this->decision(
+            CaseDecision::PermanentBan,
+            'Ban this person permanently?',
+            'Child abuse confirmed. The account is banned for good and their email, phone and ID can never open a FanFolio account again. This cannot be undone. Your note is saved to the audit log.',
+            'Ban permanently',
+            'danger',
+        )->name('permanentBan');
+    }
+
     public function escalateAction(): Action
     {
         return $this->decision(CaseDecision::Escalate, 'Escalate to an admin?', 'The case stays in the queue for an admin to decide.', 'Escalate', 'danger')

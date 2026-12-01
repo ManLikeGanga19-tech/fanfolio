@@ -30,6 +30,7 @@ final readonly class DecideCase
         private Accounts $accounts,
         private Strikes $strikes,
         private SuspendAccount $suspend,
+        private PermanentBan $permanentBan,
         private AuditLog $audit,
     ) {}
 
@@ -84,6 +85,7 @@ final readonly class DecideCase
             match ($decision) {
                 CaseDecision::Strike => $this->strikes->give($case->target_user_id, $staffId, $reason, $note),
                 CaseDecision::Suspend => $this->suspend->handle($case->target_user_id, $staffId, $days ?? 0, $reason, $note),
+                CaseDecision::PermanentBan => $this->permanentBan->handle($case->target_user_id, $staffId, PermanentBan::CHILD_SAFETY, $note),
                 CaseDecision::Warn => $this->accounts->notify($case->target_user_id, new AccountDecision(AccountDecision::WARNING, $reason)),
                 default => null,
             };

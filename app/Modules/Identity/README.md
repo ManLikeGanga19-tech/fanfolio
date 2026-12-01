@@ -149,3 +149,7 @@ See `docs/backend-spec.md` for the module's rules.
 **Board.** `/admin/settings` (`Filament\Admin\SettingsBoard`, canvas AdminSettings, plan M8a use cases 34, 35 and 42). The brief's locked values are shown read-only. The editable ones are a form; "Request approval" sends every edited setting for approval with one reason, all or none. Pending proposals sit at the top with Approve and Reject for other admins, Withdraw for the proposer; recent decisions are listed below.
 
 **D-16 VPN rules.** `NetworkRiskCheck` only answers whether an address is a VPN or proxy; whether a rule is on is a setting. Staff sign-in is refused in `Http\Controllers\SignsIn` (`identity.login_refused`, reason `vpn`), creator ID checks in Creators' `StartCreatorKyc`, withdrawals and top-ups in Wallet.
+
+## Blocklist (D-17, D-30, M4 PR 2b)
+
+`blocked_identities` holds keyed hashes (HMAC, purpose `blocklist:<kind>`) of a permanently banned person's email, phone and ID document (document number and date of birth from the provider's result, never stored as such), and the IPs their account used. Email, phone and document **block**: sign-up (password and passkey), and any age or creator ID check, which also bans the new account (`BlockedPersonReturned`). An IP only **flags** a new sign-up for review (`SignUpFromFlaggedNetwork`). The table is append-only (database triggers): a permanent ban is never lifted. Contract: `IdentityBlocklist`.

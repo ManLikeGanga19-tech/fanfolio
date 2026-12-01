@@ -7,6 +7,7 @@ namespace App\Modules\Identity\Providers;
 use App\Modules\Creators\Events\CreatorApproved;
 use App\Modules\Creators\Events\CreatorKycPassed;
 use App\Modules\Identity\Actions\AccountLookup;
+use App\Modules\Identity\Actions\Blocklist;
 use App\Modules\Identity\Actions\Directory;
 use App\Modules\Identity\Actions\PhoneHandoffs;
 use App\Modules\Identity\Actions\PlatformSettingsStore;
@@ -20,6 +21,7 @@ use App\Modules\Identity\Contracts\AccountRestrictions;
 use App\Modules\Identity\Contracts\Accounts;
 use App\Modules\Identity\Contracts\AccountStats;
 use App\Modules\Identity\Contracts\BreachedPasswordChecker;
+use App\Modules\Identity\Contracts\IdentityBlocklist;
 use App\Modules\Identity\Contracts\IdentityVerifier;
 use App\Modules\Identity\Contracts\NetworkRiskCheck;
 use App\Modules\Identity\Contracts\PhoneHandoff;
@@ -68,6 +70,8 @@ final class IdentityServiceProvider extends ModuleServiceProvider
         'age_verifications',
         'platform_settings',
         'settings_proposals',
+        // D-17, D-30: keyed hashes of permanently banned people.
+        'blocked_identities',
     ];
 
     public static function moduleName(): string
@@ -89,6 +93,7 @@ final class IdentityServiceProvider extends ModuleServiceProvider
         ]);
 
         $this->app->bind(Accounts::class, AccountLookup::class);
+        $this->app->bind(IdentityBlocklist::class, Blocklist::class);
         $this->app->bind(AccountStats::class, SignUpStats::class);
         $this->app->bind(AccountDirectory::class, Directory::class);
         $this->app->bind(AccountRestrictions::class, Restrictions::class);

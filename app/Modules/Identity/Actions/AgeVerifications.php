@@ -9,6 +9,7 @@ use App\Modules\Identity\Contracts\Data\VerificationMethod;
 use App\Modules\Identity\Contracts\Data\VerificationPurpose;
 use App\Modules\Identity\Contracts\Data\VerificationRequest;
 use App\Modules\Identity\Contracts\Data\VerificationStatus;
+use App\Modules\Identity\Contracts\IdentityBlocklist;
 use App\Modules\Identity\Contracts\IdentityVerifier;
 use App\Modules\Identity\Events\AgeVerified;
 use App\Modules\Identity\Exceptions\IdentityException;
@@ -27,6 +28,7 @@ final readonly class AgeVerifications
     public function __construct(
         private IdentityVerifier $verifier,
         private AuditLog $audit,
+        private IdentityBlocklist $blocklist,
     ) {}
 
     /**
@@ -76,7 +78,11 @@ final readonly class AgeVerifications
 
             $result = $this->verifier->result($providerRef);
 
+            // D-17, D-30: a permanently banned person never passes again (and is reported).
+            $blocked = $this->blocklist->refusesPerson($result, $user->id);
+
             $status = match (true) {
+                $blocked => VerificationStatus::Failed,
                 $result->isApprovedAdult() => VerificationStatus::Passed,
                 $result->status === VerificationStatus::Review, $result->status === VerificationStatus::Pending => $result->status,
                 default => VerificationStatus::Failed,

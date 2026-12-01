@@ -18,6 +18,8 @@ enum CaseSource: string
     case StaffFlag = 'staff_flag';
     case ConsentWithdrawn = 'consent_withdrawn';
     case Leak = 'leak';
+    /** D-30: a banned person's ID on a new account, or a sign-up from their network. */
+    case Blocklist = 'blocklist';
 
     public function label(): string
     {
@@ -28,6 +30,7 @@ enum CaseSource: string
             self::StaffFlag => 'Flagged by staff',
             self::ConsentWithdrawn => 'Consent withdrawn',
             self::Leak => 'Leak',
+            self::Blocklist => 'Blocklist match',
         };
     }
 

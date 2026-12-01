@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace App\Modules\TrustSafety\Providers;
 
+use App\Modules\Identity\Events\BlockedPersonReturned;
+use App\Modules\Identity\Events\SignUpFromFlaggedNetwork;
 use App\Modules\Media\Events\MediaNeedsReview;
 use App\Modules\Media\Events\MediaQuarantined;
+use App\Modules\TrustSafety\Actions\ChildSafetyResponse;
 use App\Modules\TrustSafety\Actions\ModerationQueue;
 use App\Modules\TrustSafety\Actions\OpenMediaCase;
 use App\Modules\TrustSafety\Contracts\LeakCrawler;
@@ -51,5 +54,10 @@ final class TrustSafetyServiceProvider extends ModuleServiceProvider
         // M4 PR 2a: the media scan raises cases (quarantines are urgent).
         Event::listen(MediaQuarantined::class, [OpenMediaCase::class, 'quarantined']);
         Event::listen(MediaNeedsReview::class, [OpenMediaCase::class, 'needsReview']);
+
+        // D-30: the account side of child safety (bans, suspension for review, blocklist cases).
+        Event::listen(MediaQuarantined::class, [ChildSafetyResponse::class, 'quarantined']);
+        Event::listen(BlockedPersonReturned::class, [ChildSafetyResponse::class, 'returned']);
+        Event::listen(SignUpFromFlaggedNetwork::class, [ChildSafetyResponse::class, 'flaggedNetwork']);
     }
 }

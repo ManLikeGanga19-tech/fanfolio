@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Identity\Actions;
 
 use App\Modules\Audit\Contracts\AuditLog;
+use App\Modules\Identity\Contracts\IdentityBlocklist;
 use App\Modules\Identity\Events\UserRegistered;
 use App\Modules\Identity\Exceptions\IdentityException;
 use App\Modules\Identity\Models\User;
@@ -38,13 +39,18 @@ final readonly class RegisterFanWithPasskey
         private AttestationValidator $validator,
         private SyncMfaStatus $sync,
         private AuditLog $audit,
+        private IdentityBlocklist $blocklist,
     ) {}
 
     /**
      * Holds the sign-up details in the session and returns the passkey creation options.
+     *
+     * @throws IdentityException for a permanently banned person's email or phone (D-30)
      */
     public function options(Session $session, string $email, string $username, ?string $phoneE164 = null): JsonTransport
     {
+        RegisterFan::assertNotBlocked($this->blocklist, $email, $phoneE164);
+
         $pending = [
             'id' => (string) Str::ulid(),
             'email' => $email,

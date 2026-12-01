@@ -16,6 +16,8 @@ enum CaseDecision: string
     case Strike = 'strike';
     case Suspend = 'suspend';
     case Escalate = 'escalate';
+    /** D-30: child abuse confirmed. Admins only; never lifted. */
+    case PermanentBan = 'permanent_ban';
 
     public function label(): string
     {
@@ -25,6 +27,7 @@ enum CaseDecision: string
             self::Strike => 'Strike',
             self::Suspend => 'Suspend',
             self::Escalate => 'Escalate to admin',
+            self::PermanentBan => 'Permanent ban (child safety)',
         };
     }
 
