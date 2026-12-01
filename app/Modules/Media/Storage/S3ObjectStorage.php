@@ -14,7 +14,7 @@ use Aws\S3\S3Client;
  * talks to storage at its internal address, the browser at the one it can reach
  * (`browser_endpoint`). On R2 they are the same address.
  */
-final readonly class S3MultipartUploads implements MultipartUploads
+final readonly class S3ObjectStorage implements ObjectStorage
 {
     public function __construct(
         private S3Client $server,
@@ -120,6 +120,28 @@ final readonly class S3MultipartUploads implements MultipartUploads
             $this->server->deleteObject(['Bucket' => $bucket, 'Key' => $key]);
         } catch (S3Exception $e) {
             throw StorageFailed::because('could not delete the object', $e);
+        }
+    }
+
+    public function download(string $bucket, string $key, string $localPath): void
+    {
+        try {
+            $this->server->getObject(['Bucket' => $bucket, 'Key' => $key, '@http' => ['sink' => $localPath]]);
+        } catch (S3Exception $e) {
+            throw StorageFailed::because('could not download the object', $e);
+        }
+    }
+
+    public function copy(string $fromBucket, string $fromKey, string $toBucket, string $toKey): void
+    {
+        try {
+            $this->server->copyObject([
+                'Bucket' => $toBucket,
+                'Key' => $toKey,
+                'CopySource' => $fromBucket.'/'.rawurlencode($fromKey),
+            ]);
+        } catch (S3Exception $e) {
+            throw StorageFailed::because('could not copy the object', $e);
         }
     }
 }

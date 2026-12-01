@@ -231,6 +231,9 @@ return [
         ],
         // Addresses the fake NetworkRiskCheck treats as a VPN or proxy (D-16).
         'anonymised_ips' => [],
+        // Known-safe test hashes the fake AbuseHashMatcher treats as a match (SEC-09), for
+        // local walk-throughs. Comma-separated SHA-256 or perceptual hashes; never real list data.
+        'abuse_hashes' => array_values(array_filter(array_map(trim(...), explode(',', (string) env('FANFOLIO_FAKE_ABUSE_HASHES', ''))))),
     ],
 
 ];

@@ -53,7 +53,11 @@ final class UploadPage extends Page
     {
         return MediaAsset::query()
             ->where('owner_id', $this->ownerId())
-            ->whereNotIn('status', [MediaStatus::Cancelled, MediaStatus::Removed])
+            ->where('status', '!=', MediaStatus::Cancelled)
+            // A removed file shows only when it was a copy of one already uploaded (D-28).
+            ->where(static function ($query): void {
+                $query->where('status', '!=', MediaStatus::Removed)->orWhere('failure', 'duplicate');
+            })
             ->where(static function ($query): void {
                 $query->where('status', '!=', MediaStatus::Uploading)
                     ->orWhere('updated_at', '<', now()->subSeconds(self::LIVE_SECONDS));

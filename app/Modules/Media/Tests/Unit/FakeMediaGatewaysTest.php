@@ -38,8 +38,8 @@ it('refuses clear-key outside local and testing', function (): void {
 })->throws(RuntimeException::class, 'only in local and testing');
 
 it('flags the EICAR test object as malware', function (): void {
-    expect(app(MalwareScanner::class)->scan('ingest/eicar-test.mp4')->clean)->toBeFalse()
-        ->and(app(MalwareScanner::class)->scan('ingest/clip.mp4')->clean)->toBeTrue();
+    expect(app(MalwareScanner::class)->scan('ingest/eicar-test.mp4', '/nonexistent')->clean)->toBeFalse()
+        ->and(app(MalwareScanner::class)->scan('ingest/clip.mp4', '/nonexistent')->clean)->toBeTrue();
 });
 
 it('matches only known test hashes', function (): void {
@@ -56,6 +56,6 @@ it('allows by default and returns scripted classifications', function (): void {
     $classifier = app(ContentClassifier::class);
     $classifier->willReturn('ingest/flagged.mp4', new Classification(ClassifierVerdict::Review, 0, 9400));
 
-    expect($classifier->classify('ingest/any.mp4')->verdict)->toBe(ClassifierVerdict::Allow)
-        ->and($classifier->classify('ingest/flagged.mp4')->nudityBps)->toBe(9400);
+    expect($classifier->classify('ingest/any.mp4', '/nonexistent')->verdict)->toBe(ClassifierVerdict::Allow)
+        ->and($classifier->classify('ingest/flagged.mp4', '/nonexistent')->nudityBps)->toBe(9400);
 });

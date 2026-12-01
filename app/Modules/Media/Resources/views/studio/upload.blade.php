@@ -48,6 +48,14 @@
             @foreach ($files as $file)
                 @php
                     $stopped = $file->status === MediaStatus::Uploading;
+                    $duplicate = $file->status === MediaStatus::Removed;
+                    $removable = $stopped || $duplicate || in_array($file->status, [MediaStatus::Failed, MediaStatus::Rejected], true);
+                    // What the scan found, in the creator's words (M4 PR 2a). A quarantine says no more.
+                    $rejected = match ($file->failure) {
+                        'malware' => 'This file failed the security scan and was deleted.',
+                        'type_mismatch' => "This file isn't the type its name says. Export it again and upload it.",
+                        default => "We couldn't read this file. Export it as MP4, JPG, PNG or MP3 and upload it again.",
+                    };
                 @endphp
                 <li wire:key="media-{{ $file->id }}" class="flex flex-col gap-3 rounded-lg border border-border bg-surface p-5">
                     <div class="flex items-center gap-3">
@@ -58,7 +66,7 @@
                             <strong class="block truncate">{{ $file->filename }}</strong>
                             <p class="text-small text-ink-muted">{{ UploadPage::sizeLabel($file->size_bytes) }}</p>
                         </div>
-                        @if ($stopped || $file->status === MediaStatus::Failed)
+                        @if ($removable)
                             <button type="button" wire:click="remove('{{ $file->id }}')" class="min-h-11 rounded-md px-3 font-semibold text-ink-muted hover:text-ink">
                                 Remove<span class="sr-only"> {{ $file->filename }}</span>
                             </button>
@@ -68,11 +76,17 @@
                     @if ($stopped)
                         <p class="text-small text-warning">Upload stopped. Choose the file again to upload it.</p>
                     @elseif ($file->status === MediaStatus::Failed)
-                        <p class="text-small text-danger">The upload didn't finish. Remove it and try again.</p>
+                        <p class="text-small text-danger">{{ $file->failure === 'scan_failed' ? "The safety scan didn't finish. Remove it and upload the file again." : "The upload didn't finish. Remove it and try again." }}</p>
+                    @elseif ($duplicate)
+                        <div class="flex flex-wrap gap-2"><span class="{{ $pill }} text-ink-muted">Already uploaded</span></div>
+                        <p class="text-small text-ink-muted">This file is already in your uploads, so this copy wasn't kept.</p>
                     @elseif ($file->status === MediaStatus::Review)
                         <div class="flex flex-wrap gap-2"><span class="{{ $pill }} text-warning">In review</span></div>
                         <p class="text-small text-ink-muted">A moderator is checking this file before it can be used.</p>
-                    @elseif (in_array($file->status, [MediaStatus::Quarantined, MediaStatus::Rejected], true))
+                    @elseif ($file->status === MediaStatus::Rejected)
+                        <div class="flex flex-wrap gap-2"><span class="{{ $pill }} text-danger">Not accepted</span></div>
+                        <p class="text-small text-ink-muted">{{ $rejected }}</p>
+                    @elseif ($file->status === MediaStatus::Quarantined)
                         <div class="flex flex-wrap gap-2"><span class="{{ $pill }} text-danger">Not accepted</span></div>
                         <p class="text-small text-ink-muted">This file can't be used on FanFolio.</p>
                     @else

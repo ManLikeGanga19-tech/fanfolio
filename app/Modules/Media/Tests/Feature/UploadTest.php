@@ -7,7 +7,7 @@ use App\Modules\Media\Enums\MediaStatus;
 use App\Modules\Media\Events\MediaUploaded;
 use App\Modules\Media\Filament\Studio\UploadPage;
 use App\Modules\Media\Models\MediaAsset;
-use App\Modules\Media\Tests\Support\InMemoryMultipartUploads;
+use App\Modules\Media\Tests\Support\InMemoryObjectStorage;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Testing\TestResponse;
 use Livewire\Livewire;
@@ -31,7 +31,7 @@ function startUpload(string $filename, int $size): TestResponse
 }
 
 /** Sends every part as the browser would and returns the list for "complete". */
-function sendAllParts(InMemoryMultipartUploads $storage, MediaAsset $asset): array
+function sendAllParts(InMemoryObjectStorage $storage, MediaAsset $asset): array
 {
     $parts = [];
 
@@ -279,7 +279,7 @@ it('shows the Studio upload screen with the drop zone and each file on its way',
         ->assertSee('1.8 GB')
         ->assertSee('Waiting to scan')
         ->assertSee('Upload stopped. Choose the file again to upload it.')
-        ->assertSee("The upload didn't finish. Remove it and try again.", false)
+        ->assertSee("The upload didn't finish. Remove it and try again.")
         ->assertDontSee('still-sending.mp4')
         ->assertSee('data-media-upload', false)
         ->assertSee('Upload &amp; schedule', false);

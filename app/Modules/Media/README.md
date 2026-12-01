@@ -17,6 +17,20 @@ Other modules must not read or write these tables or use this module's models; a
 - Errors are problem+json with a stable `code`: `not_allowed`, `not_found`, `invalid_request`, `unsupported_type`, `too_large`, `too_many_uploads`, `upload_closed`, `upload_incomplete`. Another creator's upload is always `not_found` (SEC-06). Rate-limited per account (SEC-14).
 - Limits (D-29, `fanfolio.media.limits`): 20 GB per video, 200 MB per photo, 2 GB per audio file, 50 files in flight. Parts are 64 MB.
 - `media:abort-stale-uploads` (hourly) aborts uploads untouched for 24 hours; an R2 lifecycle rule (Terraform) catches anything left after 2 days.
-- Storage: `Storage\MultipartUploads`, with `S3MultipartUploads` for R2 and MinIO. Locally the browser uploads to MinIO at `R2_BROWSER_ENDPOINT` (`http://localhost:9000`), and `minio-init` creates the buckets.
+- Storage: `Storage\ObjectStorage`, with `S3ObjectStorage` for R2 and MinIO. Locally the browser uploads to MinIO at `R2_BROWSER_ENDPOINT` (`http://localhost:9000`), and `minio-init` creates the buckets.
+
+## The safety scan (M4 PR 2a)
+
+`MediaUploaded` queues `Jobs\ScanUpload` on the **`scan`** queue, worked by the `media-worker` container (the app plus FFmpeg; `queue:work redis --queue=scan,media`). `Actions\ScanMedia` then:
+
+1. downloads the original from ingest and runs `MalwareScanner` before anything parses it: infected → `rejected` (`malware`), deleted;
+2. reads what the file really is with `Support\MediaProbe` (ffprobe): unreadable → `rejected` (`unreadable`); a different kind from its name → `rejected` (`type_mismatch`);
+3. hashes it: SHA-256, and perceptual hashes (`Support\PerceptualHash`, integer DCT) of up to 5 frames; `AbuseHashMatcher` on each: a match → `quarantined` (`hash_match`), copied to the quarantine bucket and deleted from ingest, `MediaQuarantined`;
+4. D-28: the same SHA-256 from the same creator → `removed` (`duplicate`); from another creator → `review` (`duplicate`), `MediaNeedsReview`;
+5. `ContentClassifier`: block → `quarantined` (`apparent_minor`); review → `review` (`classifier`); allow → `processing`, `MediaScanned`.
+
+Every quarantine, review and rejection is audited. Trust & Safety opens a case for each quarantine (urgent) and review. The job is unique per file and safe to rerun; out of retries, the file is `failed` (`scan_failed`).
+
+Fakes for local walk-throughs: `FakeMalwareScanner` flags files holding the EICAR test string; `FakeContentClassifier` reads `FANFOLIO-FAKE-CLASSIFIER:review` or `:block` in the file; `FANFOLIO_FAKE_ABUSE_HASHES` lists known-safe test hashes to treat as matches.
 
 See `docs/backend-spec.md` for the module's rules.

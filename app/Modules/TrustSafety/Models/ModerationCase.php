@@ -22,6 +22,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int $number
  * @property string $target_user_id
  * @property string $target_kind
+ * @property string|null $target_media_id the file a media-scan case is about (M4 PR 2a)
  * @property CaseSource $source
  * @property ReportReason $reason
  * @property bool $urgent

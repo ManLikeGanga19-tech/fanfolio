@@ -12,7 +12,7 @@ use App\Modules\Media\Enums\MediaStatus;
 use App\Modules\Media\Events\MediaUploaded;
 use App\Modules\Media\Exceptions\UploadRefused;
 use App\Modules\Media\Models\MediaAsset;
-use App\Modules\Media\Storage\MultipartUploads;
+use App\Modules\Media\Storage\ObjectStorage;
 use App\Modules\Media\Storage\StorageFailed;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -26,7 +26,7 @@ use Illuminate\Support\Str;
 final readonly class Uploads
 {
     public function __construct(
-        private MultipartUploads $storage,
+        private ObjectStorage $storage,
         private CreatorEligibility $eligibility,
         private Accounts $accounts,
     ) {}
@@ -159,14 +159,18 @@ final readonly class Uploads
         return $asset;
     }
 
-    /** The creator stops an upload, or clears one that failed. */
+    /**
+     * The creator stops an upload, or clears a card that went nowhere: a failed upload, a
+     * file the scan rejected (its data is already deleted), or a copy of a file already in
+     * their library. Quarantined files and files in review stay; they belong to the case.
+     */
     public function cancel(string $ownerId, string $mediaId): void
     {
         $asset = $this->owned($ownerId, $mediaId);
 
         if ($asset->status === MediaStatus::Uploading) {
             $this->storage->abort($this->ingest(), $asset->original_key, (string) $asset->multipart_upload_id);
-        } elseif ($asset->status !== MediaStatus::Failed) {
+        } elseif (! in_array($asset->status, [MediaStatus::Failed, MediaStatus::Rejected], true) && ($asset->status !== MediaStatus::Removed || $asset->failure !== 'duplicate')) {
             throw UploadRefused::notUploading();
         }
 

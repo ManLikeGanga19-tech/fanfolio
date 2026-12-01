@@ -106,6 +106,9 @@ jobs:
           php artisan migrate:fresh --force
       - name: Architecture suite
         run: vendor/bin/pest --testsuite=Architecture
+      # The media probe's integration test reads generated test patterns with real FFmpeg.
+      - name: FFmpeg for the media tests
+        run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends ffmpeg
       - name: Full suite (parallel)
         run: vendor/bin/pest --parallel
 
@@ -282,6 +285,15 @@ jobs:
           context: .
           file: docker/php/Dockerfile
           target: prod
+          push: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      # The media worker pool: the same app plus FFmpeg (M4 PR 2a).
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/php/Dockerfile
+          target: media
           push: false
           cache-from: type=gha
           cache-to: type=gha,mode=max

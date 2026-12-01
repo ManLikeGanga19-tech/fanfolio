@@ -1,5 +1,6 @@
 # syntax=docker/dockerfile:1.7
-# One image, several process types: web (Octane), horizon, scheduler, reverb, media-worker.
+# One image, several process types: web (Octane), horizon, scheduler, reverb; plus the
+# media-worker image (the same app with FFmpeg) for the scan and transcoding pool.
 
 FROM php:8.4-cli-bookworm AS base
 
@@ -28,6 +29,11 @@ ENTRYPOINT ["fanfolio-entrypoint"]
 # --watch reloads the workers when PHP, config, routes or .env change.
 CMD ["php", "artisan", "octane:start", "--server=swoole", "--host=0.0.0.0", "--port=8000", "--watch"]
 
+# ---- local media worker: FFmpeg for the scan and transcoding pool (spec "Uploads and
+#      transcoding": a separate worker pool) ----
+FROM dev AS media-dev
+RUN apt-get update     && apt-get install -y --no-install-recommends ffmpeg     && rm -rf /var/lib/apt/lists/*
+
 # ---- PHP packages the asset build reads (the admin theme imports Filament's CSS) ----
 FROM composer:2 AS vendor
 WORKDIR /build
@@ -55,3 +61,10 @@ RUN composer install --no-dev --no-interaction --prefer-dist --optimize-autoload
 USER app
 EXPOSE 8000
 CMD ["php", "artisan", "octane:start", "--server=swoole", "--host=0.0.0.0", "--port=8000"]
+
+# ---- production media worker: the app plus FFmpeg, working the scan and media queues ----
+FROM prod AS media
+USER root
+RUN apt-get update     && apt-get install -y --no-install-recommends ffmpeg     && rm -rf /var/lib/apt/lists/*
+USER app
+CMD ["php", "artisan", "queue:work", "redis", "--queue=scan,media", "--timeout=3600", "--tries=3", "--max-jobs=100"]
