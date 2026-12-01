@@ -18,8 +18,8 @@ use App\Modules\TrustSafety\Notifications\AccountDecision;
 /**
  * Plan M8a use case 17, admins only (D-18): signs the account out everywhere, blocks
  * sign-in and stops a creator earning at once (CreatorEligibility asks Identity), then
- * dispatches UserBanned. Blocking the person's verified ID from new accounts (D-17)
- * arrives with the KYC result hash.
+ * dispatches UserBanned. A ban for child abuse is permanent and blocks the person from new
+ * accounts (D-17, D-30): see PermanentBan.
  */
 final readonly class BanAccount
 {

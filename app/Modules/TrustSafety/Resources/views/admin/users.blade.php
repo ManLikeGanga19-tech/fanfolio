@@ -97,6 +97,12 @@
 
                     @if ($detail->isStaff)
                         <p class="text-small text-ink-muted">Staff accounts are managed on the Staff board.</p>
+                    @elseif (app(\App\Modules\Identity\Contracts\IdentityBlocklist::class)->isPermanentlyBanned($detail->id))
+                        {{-- D-30: banned for good. No decision can change it. --}}
+                        <div class="rounded-md border border-danger bg-surface-raised p-4 text-sm" role="status">
+                            <p class="font-semibold text-danger">Permanently banned (child safety).</p>
+                            <p class="mt-1 text-ink-muted">This ban can never be lifted. The person's email, phone and ID can never open a FanFolio account again.</p>
+                        </div>
                     @else
                         <div class="flex flex-col gap-1.5">
                             <label for="decision-reason" class="text-sm font-semibold">Reason category</label>

@@ -9,6 +9,8 @@ use App\Modules\Identity\Actions\RecoveryCodes;
 use App\Modules\Identity\Actions\RegisterFan;
 use App\Modules\Identity\Actions\RegisterFanWithPasskey;
 use App\Modules\Identity\Actions\SendEmailCode;
+use App\Modules\Identity\Contracts\IdentityBlocklist;
+use App\Modules\Identity\Events\SignUpFromFlaggedNetwork;
 use App\Modules\Identity\Exceptions\IdentityException;
 use App\Modules\Identity\Http\Requests\PasskeySignUpRequest;
 use App\Modules\Identity\Http\Requests\SignUpRequest;
@@ -52,8 +54,20 @@ final class SignUpController
         $this->signIn($request, $user, 'signup', $complete);
         $this->rememberJoiningAs($request);
         $this->sendFirstCode($user, $codes);
+        $this->reviewIfFlaggedNetwork($request, $user);
 
         return redirect()->route('signup.email');
+    }
+
+    /**
+     * D-30 (amended): an address a permanently banned account used never refuses a
+     * sign-up (many people share one mobile IP); it asks a person to look.
+     */
+    private function reviewIfFlaggedNetwork(Request $request, User $user): void
+    {
+        if (app(IdentityBlocklist::class)->flagsNetwork((string) $request->ip())) {
+            SignUpFromFlaggedNetwork::dispatch($user->id);
+        }
     }
 
     /**
@@ -64,12 +78,16 @@ final class SignUpController
     {
         $this->rememberJoiningAs($request);
 
-        return $register->options(
-            $request->session(),
-            $request->string('email')->toString(),
-            $request->string('username')->toString(),
-            $this->phone($request),
-        );
+        try {
+            return $register->options(
+                $request->session(),
+                $request->string('email')->toString(),
+                $request->string('username')->toString(),
+                $this->phone($request),
+            );
+        } catch (IdentityException $e) {
+            throw ValidationException::withMessages([$e->field => $e->getMessage()]);
+        }
     }
 
     private function rememberJoiningAs(Request $request): void
@@ -116,6 +134,7 @@ final class SignUpController
         // A brand-new account has no other devices, so this always signs in.
         $this->signIn($request, $user, 'signup_passkey', $complete);
         $this->sendFirstCode($user, $emailCodes);
+        $this->reviewIfFlaggedNetwork($request, $user);
 
         $request->session()->flash('recovery_codes', $codes);
         $request->session()->put(self::CONTINUE_SIGNUP, true);

@@ -8,6 +8,7 @@ use App\Modules\Audit\Contracts\AuditLog;
 use App\Modules\Identity\Contracts\AccountDirectory;
 use App\Modules\Identity\Contracts\AccountRestrictions;
 use App\Modules\Identity\Contracts\Accounts;
+use App\Modules\Identity\Contracts\IdentityBlocklist;
 use App\Modules\Identity\Contracts\StaffAbility;
 use App\Modules\TrustSafety\Exceptions\TrustSafetyException;
 use App\Modules\TrustSafety\Notifications\AccountDecision;
@@ -25,12 +26,17 @@ final readonly class LiftRestriction
         private AccountDirectory $directory,
         private AccountRestrictions $restrictions,
         private AuditLog $audit,
+        private IdentityBlocklist $blocklist,
     ) {}
 
     public function handle(string $userId, string $staffId, string $note): void
     {
         $target = $this->target($userId, $staffId, StaffAbility::LiftRestriction);
         $note = self::note($note);
+
+        if ($this->blocklist->isPermanentlyBanned($userId)) {
+            throw new TrustSafetyException('This ban is permanent (child safety) and can never be lifted.', 'user');
+        }
 
         if (! $target->isRestricted()) {
             throw new TrustSafetyException('This account is not suspended or banned.', 'user');

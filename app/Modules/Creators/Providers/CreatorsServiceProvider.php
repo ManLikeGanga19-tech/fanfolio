@@ -14,6 +14,7 @@ use App\Modules\Creators\Contracts\ApprovalQueue;
 use App\Modules\Creators\Contracts\CreatorEligibility;
 use App\Modules\Creators\Contracts\CreatorPages;
 use App\Modules\Creators\Contracts\PayoutDestinations;
+use App\Modules\Creators\Listeners\BlocklistBannedCreator;
 use App\Modules\Creators\Listeners\SuspendBannedCreator;
 use App\Modules\TrustSafety\Events\UserBanned;
 use App\Support\Modules\ModuleServiceProvider;
@@ -50,6 +51,8 @@ final class CreatorsServiceProvider extends ModuleServiceProvider
 
         // Plan M8a: a banned account's creator page is suspended.
         Event::listen(UserBanned::class, SuspendBannedCreator::class);
+        // D-17, D-30: a permanent ban adds the creator's ID documents to the blocklist.
+        Event::listen(UserBanned::class, BlocklistBannedCreator::class);
 
         // SEC-14.
         RateLimiter::for('creator-onboarding', static fn (Request $request): Limit => Limit::perMinute(20)->by('creator-onboarding:'.self::key($request)));

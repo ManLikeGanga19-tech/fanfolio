@@ -46,3 +46,10 @@ Not yet: blocking a banned person's verified ID from new accounts (D-17, needs t
 | `DecideCase` escalate | moderators, admins | `escalated`, waits for an admin | `case.escalated` |
 
 A decision note is required and goes to the audit log only. Nobody decides a case about their own account. `Contracts\ModerationStats` gives the Overview its "Open cases" tile and the sidebar its count. Content decisions on the canvas (reveal a blurred preview, remove, remove + strike, escalate & report) arrive with posts in M4.
+
+## Child safety (M4 PRs 2a and 2b, D-30)
+
+- `OpenMediaCase`: one case per file the media scan quarantines (urgent) or sends to review.
+- `ChildSafetyResponse`: a known child-abuse hash match bans the uploader permanently at once; an apparent minor suspends the account for review; a banned person passing an ID check on a new account is banned too; a sign-up from a banned account's network opens a "Blocklist match" case.
+- `PermanentBan`: bans, signs out, adds the person to Identity's blocklist, dispatches `UserBanned` with `permanent: true` (Creators adds the creator ID documents). Admins only by hand ("Permanent ban (child safety)" on cases that may involve a minor); `LiftRestriction` refuses it.
+- Reporting to the authorities stays `[LEGAL TEXT]` until the legal entity is set.

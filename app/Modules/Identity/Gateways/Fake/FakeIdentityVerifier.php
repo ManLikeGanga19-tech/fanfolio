@@ -66,6 +66,8 @@ final class FakeIdentityVerifier implements FakeDriver, IdentityVerifier
         $this->scripted = null;
 
         $return = $request->returnUrl.(str_contains($request->returnUrl, '?') ? '&' : '?').'ref='.$ref;
+        // Who is being checked, so each test person gets their own document number.
+        $this->cache->put($this->key($ref).':subject', $request->subjectId, now()->addDay());
 
         if (DevMode::enabled()) {
             // Nothing captured yet: pending until the stand-in capture page is submitted.
@@ -112,13 +114,14 @@ final class FakeIdentityVerifier implements FakeDriver, IdentityVerifier
 
         $now = new DateTimeImmutable;
         $adultDob = $now->modify('-30 years');
+        $document = $this->documentNumber($providerRef);
 
         return match ($outcome) {
             'pending' => new VerificationResult($providerRef, VerificationStatus::Pending, false, false, $now),
-            'pass' => new VerificationResult($providerRef, VerificationStatus::Passed, true, true, $now, $adultDob, 'TEST PERSON', 'national_id', '0000', $now->modify('+5 years')),
-            'review' => new VerificationResult($providerRef, VerificationStatus::Review, true, true, $now, $adultDob, 'TEST PERSON', 'national_id', '0000', $now->modify('+5 years'), failureReason: 'name_mismatch'),
+            'pass' => new VerificationResult($providerRef, VerificationStatus::Passed, true, true, $now, $adultDob, 'TEST PERSON', 'national_id', '0000', $now->modify('+5 years'), documentNumber: $document),
+            'review' => new VerificationResult($providerRef, VerificationStatus::Review, true, true, $now, $adultDob, 'TEST PERSON', 'national_id', '0000', $now->modify('+5 years'), failureReason: 'name_mismatch', documentNumber: $document),
             'fail' => new VerificationResult($providerRef, VerificationStatus::Failed, false, false, $now, failureReason: 'document_unreadable'),
-            'underage' => new VerificationResult($providerRef, VerificationStatus::Failed, true, false, $now, $now->modify('-17 years'), 'TEST PERSON', 'national_id', '0000', failureReason: 'under_18'),
+            'underage' => new VerificationResult($providerRef, VerificationStatus::Failed, true, false, $now, $now->modify('-17 years'), 'TEST PERSON', 'national_id', '0000', failureReason: 'under_18', documentNumber: $document),
             'fraud' => new VerificationResult($providerRef, VerificationStatus::Failed, false, false, $now, suspectedFraud: true, failureReason: 'document_fraud'),
             default => throw new RuntimeException("Unknown fake KYC outcome [{$outcome}]."),
         };
@@ -129,6 +132,24 @@ final class FakeIdentityVerifier implements FakeDriver, IdentityVerifier
         $this->result($providerRef);
 
         return new DocumentImage('image/png', base64_decode(self::PLACEHOLDER_PNG, true));
+    }
+
+    /**
+     * A test document number per person (from the account checked), so a ban in local
+     * testing never blocks every later test creator. Config fanfolio.fake.kyc_document_number
+     * gives everyone the same one, to test a banned person coming back (D-17, D-30).
+     */
+    private function documentNumber(string $providerRef): string
+    {
+        $configured = $this->config->get('fanfolio.fake.kyc_document_number');
+
+        if (is_string($configured) && $configured !== '') {
+            return $configured;
+        }
+
+        $subject = $this->cache->get($this->key($providerRef).':subject');
+
+        return 'TEST'.strtoupper(substr(hash('sha256', is_string($subject) ? $subject : $providerRef), 0, 8));
     }
 
     private function key(string $ref): string

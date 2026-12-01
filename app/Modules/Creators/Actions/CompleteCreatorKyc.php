@@ -13,6 +13,7 @@ use App\Modules\Creators\Models\Creator;
 use App\Modules\Creators\Models\CreatorKyc;
 use App\Modules\Identity\Contracts\Data\VerificationResult;
 use App\Modules\Identity\Contracts\Data\VerificationStatus;
+use App\Modules\Identity\Contracts\IdentityBlocklist;
 use App\Modules\Identity\Contracts\IdentityVerifier;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -31,6 +32,7 @@ final readonly class CompleteCreatorKyc
     public function __construct(
         private IdentityVerifier $verifier,
         private AuditLog $audit,
+        private IdentityBlocklist $blocklist,
     ) {}
 
     public function handle(Creator $creator, string $providerRef): KycStatus
@@ -55,7 +57,10 @@ final readonly class CompleteCreatorKyc
                 return $creator->kyc_status;
             }
 
-            [$status, $reason] = $this->decide($result);
+            // D-17, D-30: a permanently banned person is refused for good (and reported).
+            [$status, $reason] = $this->blocklist->refusesPerson($result, $creator->user_id)
+                ? [KycStatus::Rejected, 'blocked']
+                : $this->decide($result);
             $previous = $this->lastPassed($creator, $check);
 
             $this->record($check, $result, $status, $reason);
