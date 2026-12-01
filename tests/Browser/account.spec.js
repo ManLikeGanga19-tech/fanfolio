@@ -249,6 +249,15 @@ test('signed-in pages pass axe and keep a visible focus ring', async ({ page, br
     await expectNoAxeViolations(page);
     await expectVisibleFocusOnTab(page, { maxSteps: 60 });
 
+    // Studio · New post, the drop zone (canvas StudioUpload, M4 PR 1). CI has no object
+    // storage, so files are not sent here; the upload itself is covered by feature tests.
+    await page.goto('/studio/upload');
+    await expect(page.getByRole('heading', { name: 'New post' })).toBeVisible();
+    await expect(page.getByText('Drop photos or videos here')).toBeVisible();
+    await expect(page.getByLabel(/Drop photos or videos here/)).toBeAttached();
+    await expectNoAxeViolations(page);
+    await expectVisibleFocusOnTab(page, { maxSteps: 60 });
+
     // Log out, log back in: the second-factor screen.
     await page.goto('/account');
     await page.getByRole('button', { name: 'Log out' }).click();

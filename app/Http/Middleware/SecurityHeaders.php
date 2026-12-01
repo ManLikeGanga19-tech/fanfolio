@@ -55,6 +55,19 @@ final class SecurityHeaders
         return $request->is($admin, $admin.'/*', $studio, $studio.'/*', 'livewire/*');
     }
 
+    /** The origin browsers send upload parts to (R2, or MinIO locally), or nothing. */
+    private function uploadOrigin(): string
+    {
+        $endpoint = config('fanfolio.media.storage.browser_endpoint');
+        $parts = is_string($endpoint) ? parse_url($endpoint) : false;
+
+        if (! is_array($parts) || ! isset($parts['scheme'], $parts['host'])) {
+            return '';
+        }
+
+        return $parts['scheme'].'://'.$parts['host'].(isset($parts['port']) ? ':'.$parts['port'] : '');
+    }
+
     private function contentSecurityPolicy(string $nonce, bool $admin): string
     {
         $directives = [
@@ -63,7 +76,8 @@ final class SecurityHeaders
             'style-src' => $admin ? "'self' 'unsafe-inline'" : "'self' 'nonce-{$nonce}'",
             'img-src' => "'self' data: blob:",
             'font-src' => "'self'",
-            'connect-src' => "'self'",
+            // Studio uploads go from the browser straight to object storage (M4 PR 1).
+            'connect-src' => $admin ? trim("'self' ".$this->uploadOrigin()) : "'self'",
             'media-src' => "'self' blob:",
             'object-src' => "'none'",
             'base-uri' => "'self'",

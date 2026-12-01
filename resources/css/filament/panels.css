@@ -15,6 +15,10 @@
 /* Module panel pages and their views (app/Modules/<Name>/Filament, Resources/views/admin). */
 @source '../../../app/Modules';
 @source '../../../resources/views/filament';
+/* Canvas illustrations used inside panels (Studio upload): their token fill and stroke classes. */
+@source '../../views/components/ui/illustration.blade.php';
+/* Scripts that build panel markup (the Studio uploader). */
+@source '../../js/studio-upload.js';
 
 /* Canvas board AdminOverview: the shell. */
 .fi-body {
