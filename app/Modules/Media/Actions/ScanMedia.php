@@ -161,7 +161,7 @@ final readonly class ScanMedia
     {
         DB::transaction(function () use ($asset, $attributes): void {
             $this->finish($asset, MediaStatus::Processing, $attributes);
-            MediaScanned::dispatch($asset->id, $asset->owner_id, $asset->kind->value);
+            MediaScanned::dispatch($asset->id, $asset->owner_id, $asset->kind->value, $asset->purpose->value);
         });
     }
 

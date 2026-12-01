@@ -21,6 +21,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $user_id
  * @property string|null $handle
  * @property string|null $display_name
+ * @property string|null $avatar_url the published profile photo (D-08)
  * @property string|null $category
  * @property bool $is_adult
  * @property KycStatus $kyc_status

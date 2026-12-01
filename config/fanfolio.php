@@ -148,6 +148,10 @@ return [
             'audio' => ['mp3' => 'audio/mpeg', 'm4a' => 'audio/mp4', 'aac' => 'audio/aac', 'wav' => 'audio/wav', 'flac' => 'audio/flac', 'ogg' => 'audio/ogg'],
         ],
 
+        // D-08: where published profile photos and covers are read from (the CDN domain of
+        // the public-images bucket; locally MinIO's public bucket).
+        'public_images_url' => env('R2_PUBLIC_IMAGES_URL', 'http://localhost:9000/fanfolio-public-images'),
+
         // Cloudflare R2 in production, MinIO locally (S3-compatible). Secrets come from the
         // environment, filled by the secrets manager.
         'storage' => [

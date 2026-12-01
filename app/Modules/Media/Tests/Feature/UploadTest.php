@@ -321,11 +321,17 @@ it('writes sizes the way creators read them', function (int $bytes, string $labe
     [20 * GB, '20 GB'],
 ]);
 
-it('lets the Studio panel send upload parts to storage, and nothing else', function (): void {
-    config(['fanfolio.media.storage.browser_endpoint' => 'https://storage.example:9000/some/path']);
+it('lets pages send upload parts to storage and show published images, and nothing else', function (): void {
+    config([
+        'fanfolio.media.storage.browser_endpoint' => 'https://storage.example:9000/some/path',
+        'fanfolio.media.public_images_url' => 'https://images.example/fanfolio-public-images',
+    ]);
 
+    // Studio uploads, and the creator page set-up's profile photo (D-08) on a fan page.
     expect($this->get('/studio/upload')->headers->get('Content-Security-Policy'))->toContain("connect-src 'self' https://storage.example:9000;")
-        ->and($this->get('/wallet')->headers->get('Content-Security-Policy'))->toContain("connect-src 'self';");
+        ->and($this->get('/wallet')->headers->get('Content-Security-Policy'))
+        ->toContain("connect-src 'self' https://storage.example:9000;")
+        ->toContain("img-src 'self' data: blob: https://images.example;");
 
     config(['fanfolio.media.storage.browser_endpoint' => null]);
     expect($this->get('/studio/upload')->headers->get('Content-Security-Policy'))->toContain("connect-src 'self';");

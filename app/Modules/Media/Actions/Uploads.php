@@ -33,11 +33,16 @@ final readonly class Uploads
 
     public function start(string $ownerId, string $filename, int $size, MediaPurpose $purpose = MediaPurpose::Post): MediaAsset
     {
-        $this->ensureCreator($ownerId);
+        $this->ensureAllowed($ownerId, $purpose);
 
         $filename = $this->cleanFilename($filename);
         $type = MediaKind::forFilename($filename) ?? throw UploadRefused::unsupportedType();
         [$kind, $mime] = $type;
+
+        // D-08: a profile photo or cover is a photo.
+        if ($purpose !== MediaPurpose::Post && $kind !== MediaKind::Image) {
+            throw UploadRefused::invalid('Choose a photo: JPG, PNG, WebP, HEIC or AVIF.');
+        }
 
         if ($size < 1) {
             throw UploadRefused::invalid('This file is empty.');
@@ -85,7 +90,7 @@ final readonly class Uploads
      */
     public function signParts(string $ownerId, string $mediaId, array $parts): array
     {
-        $this->ensureCreator($ownerId);
+        $this->ensureAllowedFor($ownerId, $mediaId);
         $asset = $this->openUpload($ownerId, $mediaId);
 
         $max = config()->integer('fanfolio.media.upload_parts_per_request');
@@ -121,7 +126,7 @@ final readonly class Uploads
      */
     public function complete(string $ownerId, string $mediaId, array $parts): MediaAsset
     {
-        $this->ensureCreator($ownerId);
+        $this->ensureAllowedFor($ownerId, $mediaId);
         $asset = $this->openUpload($ownerId, $mediaId);
 
         usort($parts, static fn (array $a, array $b): int => $a['part'] <=> $b['part']);
@@ -196,11 +201,28 @@ final readonly class Uploads
         return $count;
     }
 
-    private function ensureCreator(string $ownerId): void
+    /**
+     * Post media: only creators who may publish, with MFA. A profile photo or cover
+     * (D-08): any signed-in account, so a creator can add one while their application is
+     * still being set up; it is scanned like everything else before anyone sees it.
+     */
+    private function ensureAllowed(string $ownerId, MediaPurpose $purpose): void
     {
+        if ($purpose !== MediaPurpose::Post) {
+            return;
+        }
+
         if (! $this->accounts->hasMfa($ownerId) || ! $this->eligibility->canPublish($ownerId)) {
             throw UploadRefused::notAllowed();
         }
+    }
+
+    /** The rule for an upload already started (unknown uploads are treated as post media). */
+    private function ensureAllowedFor(string $ownerId, string $mediaId): void
+    {
+        $purpose = MediaAsset::query()->whereKey(strtolower($mediaId))->where('owner_id', $ownerId)->value('purpose');
+
+        $this->ensureAllowed($ownerId, $purpose instanceof MediaPurpose ? $purpose : MediaPurpose::Post);
     }
 
     /** Another creator's upload is "not found", never "forbidden" (SEC-06). */

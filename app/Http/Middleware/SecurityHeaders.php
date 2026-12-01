@@ -55,11 +55,10 @@ final class SecurityHeaders
         return $request->is($admin, $admin.'/*', $studio, $studio.'/*', 'livewire/*');
     }
 
-    /** The origin browsers send upload parts to (R2, or MinIO locally), or nothing. */
-    private function uploadOrigin(): string
+    /** The scheme, host and port of a configured URL (object storage), or nothing. */
+    private function origin(mixed $url): string
     {
-        $endpoint = config('fanfolio.media.storage.browser_endpoint');
-        $parts = is_string($endpoint) ? parse_url($endpoint) : false;
+        $parts = is_string($url) ? parse_url($url) : false;
 
         if (! is_array($parts) || ! isset($parts['scheme'], $parts['host'])) {
             return '';
@@ -74,10 +73,12 @@ final class SecurityHeaders
             'default-src' => "'self'",
             'script-src' => $admin ? "'self' 'nonce-{$nonce}' 'unsafe-eval'" : "'self' 'nonce-{$nonce}'",
             'style-src' => $admin ? "'self' 'unsafe-inline'" : "'self' 'nonce-{$nonce}'",
-            'img-src' => "'self' data: blob:",
+            // D-08: published profile photos and covers.
+            'img-src' => trim("'self' data: blob: ".$this->origin(config('fanfolio.media.public_images_url'))),
             'font-src' => "'self'",
-            // Studio uploads go from the browser straight to object storage (M4 PR 1).
-            'connect-src' => $admin ? trim("'self' ".$this->uploadOrigin()) : "'self'",
+            // Uploads go from the browser straight to object storage (M4 PR 1; D-08 profile
+            // photos from the creator page set-up, a fan page).
+            'connect-src' => trim("'self' ".$this->origin(config('fanfolio.media.storage.browser_endpoint'))),
             'media-src' => "'self' blob:",
             'object-src' => "'none'",
             'base-uri' => "'self'",

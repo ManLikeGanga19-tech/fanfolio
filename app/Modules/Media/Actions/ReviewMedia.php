@@ -73,7 +73,7 @@ final readonly class ReviewMedia implements MediaReview
 
             $asset->forceFill(['status' => MediaStatus::Processing, 'failure' => null])->save();
             $this->audit->record('media.review_approved', $staffId, 'media_asset', $asset->id, ['owner' => $asset->owner_id]);
-            MediaScanned::dispatch($asset->id, $asset->owner_id, $asset->kind->value);
+            MediaScanned::dispatch($asset->id, $asset->owner_id, $asset->kind->value, $asset->purpose->value);
         });
     }
 

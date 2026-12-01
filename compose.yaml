@@ -150,6 +150,8 @@ services:
         for bucket in fanfolio-ingest fanfolio-quarantine fanfolio-media fanfolio-cold fanfolio-public-images; do
           mc mb --ignore-existing local/$$bucket
         done
+        # D-08: published profile photos and covers are public (they passed the scan).
+        mc anonymous set download local/fanfolio-public-images
 
   mailpit:
     image: axllent/mailpit:latest

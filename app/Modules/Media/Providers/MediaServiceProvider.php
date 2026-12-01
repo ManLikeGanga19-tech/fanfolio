@@ -12,11 +12,13 @@ use App\Modules\Media\Contracts\ContentClassifier;
 use App\Modules\Media\Contracts\DrmLicenseService;
 use App\Modules\Media\Contracts\MalwareScanner;
 use App\Modules\Media\Contracts\MediaReview;
+use App\Modules\Media\Events\MediaScanned;
 use App\Modules\Media\Events\MediaUploaded;
 use App\Modules\Media\Gateways\Fake\FakeAbuseHashMatcher;
 use App\Modules\Media\Gateways\Fake\FakeContentClassifier;
 use App\Modules\Media\Gateways\Fake\FakeDrmLicenseService;
 use App\Modules\Media\Gateways\Fake\FakeMalwareScanner;
+use App\Modules\Media\Jobs\PublishImage;
 use App\Modules\Media\Jobs\ScanUpload;
 use App\Modules\Media\Storage\ObjectStorage;
 use App\Modules\Media\Storage\S3ObjectStorage;
@@ -62,6 +64,8 @@ final class MediaServiceProvider extends ModuleServiceProvider
 
         // Spec step 3: every finished upload is scanned on the media worker pool.
         Event::listen(MediaUploaded::class, ScanUpload::forUpload(...));
+        // D-08: a scanned profile photo or cover becomes a public image.
+        Event::listen(MediaScanned::class, PublishImage::forScanned(...));
 
         if ($this->app->runningInConsole()) {
             $this->commands([AbortStaleUploads::class, RequeueScans::class]);

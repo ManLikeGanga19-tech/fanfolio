@@ -15,7 +15,9 @@ use App\Modules\Creators\Contracts\CreatorEligibility;
 use App\Modules\Creators\Contracts\CreatorPages;
 use App\Modules\Creators\Contracts\PayoutDestinations;
 use App\Modules\Creators\Listeners\BlocklistBannedCreator;
+use App\Modules\Creators\Listeners\SetCreatorPhoto;
 use App\Modules\Creators\Listeners\SuspendBannedCreator;
+use App\Modules\Media\Events\ProfileImageReady;
 use App\Modules\TrustSafety\Events\UserBanned;
 use App\Support\Modules\ModuleServiceProvider;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -53,6 +55,8 @@ final class CreatorsServiceProvider extends ModuleServiceProvider
         Event::listen(UserBanned::class, SuspendBannedCreator::class);
         // D-17, D-30: a permanent ban adds the creator's ID documents to the blocklist.
         Event::listen(UserBanned::class, BlocklistBannedCreator::class);
+        // D-08: a profile photo that passed the scan.
+        Event::listen(ProfileImageReady::class, SetCreatorPhoto::class);
 
         // SEC-14.
         RateLimiter::for('creator-onboarding', static fn (Request $request): Limit => Limit::perMinute(20)->by('creator-onboarding:'.self::key($request)));
