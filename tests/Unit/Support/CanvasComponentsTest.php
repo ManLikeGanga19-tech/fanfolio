@@ -30,7 +30,7 @@ it('renders every canvas icon as a decorative stroke SVG, or a labelled one', fu
 
 it('renders every canvas illustration, hidden from screen readers', function (): void {
     $names = canvasComponentNames('illustration');
-    expect($names)->toHaveCount(12);
+    expect($names)->toHaveCount(13);
 
     foreach ($names as $name) {
         expect(Blade::render('<x-ui.illustration :name="$name" />', ['name' => $name]))

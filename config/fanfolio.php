@@ -119,9 +119,54 @@ return [
 
     'media' => [
         'signed_url_ttl_seconds' => 60,
+        // Spec "Direct upload": each pre-signed part URL is valid 15 minutes. Parts are
+        // signed only when the browser is ready to send them (D-29), so long uploads never
+        // meet an expired URL.
         'upload_url_ttl_minutes' => 15,
-        'max_video_bytes' => 4 * 1024 * 1024 * 1024,
         'software_drm_max_height' => 480,
+
+        // D-29: generous limits so creators can upload high-quality originals.
+        'limits' => [
+            'video_bytes' => 20 * 1024 * 1024 * 1024,
+            'image_bytes' => 200 * 1024 * 1024,
+            'audio_bytes' => 2 * 1024 * 1024 * 1024,
+            'files_per_post' => 50,
+        ],
+
+        // Multipart uploads straight to the ingest bucket. S3 and R2 allow at most
+        // 10,000 parts, so 64 MB parts cover any file under the limits above.
+        'upload_part_bytes' => 64 * 1024 * 1024,
+        'upload_parts_per_request' => 10,
+        // Uploads still unfinished after this long are aborted and their parts deleted.
+        'stale_upload_hours' => 24,
+
+        // What a creator may upload, by file extension. The real type is read from the
+        // file's bytes by the scan (M4 PR 2) before anything is processed.
+        'types' => [
+            'video' => ['mp4' => 'video/mp4', 'm4v' => 'video/mp4', 'mov' => 'video/quicktime', 'webm' => 'video/webm', 'mkv' => 'video/x-matroska'],
+            'image' => ['jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png', 'webp' => 'image/webp', 'heic' => 'image/heic', 'heif' => 'image/heif', 'avif' => 'image/avif'],
+            'audio' => ['mp3' => 'audio/mpeg', 'm4a' => 'audio/mp4', 'aac' => 'audio/aac', 'wav' => 'audio/wav', 'flac' => 'audio/flac', 'ogg' => 'audio/ogg'],
+        ],
+
+        // Cloudflare R2 in production, MinIO locally (S3-compatible). Secrets come from the
+        // environment, filled by the secrets manager.
+        'storage' => [
+            'endpoint' => env('R2_ENDPOINT'),
+            // Where browsers send upload parts. Inside Docker the app reaches MinIO as
+            // minio:9000 and the browser as localhost:9000; on R2 both are the same.
+            'browser_endpoint' => env('R2_BROWSER_ENDPOINT', env('R2_ENDPOINT')),
+            'access_key_id' => env('R2_ACCESS_KEY_ID'),
+            'secret_access_key' => env('R2_SECRET_ACCESS_KEY'),
+            'region' => env('R2_REGION', 'auto'),
+            'path_style' => (bool) env('R2_PATH_STYLE', true),
+            'buckets' => [
+                'ingest' => env('R2_BUCKET_INGEST', 'fanfolio-ingest'),
+                'quarantine' => env('R2_BUCKET_QUARANTINE', 'fanfolio-quarantine'),
+                'media' => env('R2_BUCKET_MEDIA', 'fanfolio-media'),
+                'cold' => env('R2_BUCKET_COLD', 'fanfolio-cold'),
+                'public_images' => env('R2_BUCKET_PUBLIC_IMAGES', 'fanfolio-public-images'),
+            ],
+        ],
     ],
 
     'collaborations' => [

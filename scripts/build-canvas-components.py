@@ -59,6 +59,7 @@ ILLUSTRATIONS = {
     'post-and-earn': 'Post and earn',
     'top-up-wallet': 'Top up your wallet',
     'subscribe-unlock': 'Subscribe and unlock',
+    'upload-media': 'Drop photos or videos here',
 }
 
 texts = [io.open(p, encoding='utf-8').read() for p in sorted(glob.glob(os.path.join(src, '*.dc.html')))]

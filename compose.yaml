@@ -117,6 +117,21 @@ services:
     volumes:
       - minio:/data
 
+  # Creates the private buckets the media pipeline uses (Cloudflare R2 in production,
+  # created by Terraform). Runs once per start and exits.
+  minio-init:
+    image: minio/mc:latest
+    depends_on:
+      - minio
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        until mc alias set local http://minio:9000 fanfolio fanfolio-local-only >/dev/null 2>&1; do sleep 1; done
+        for bucket in fanfolio-ingest fanfolio-quarantine fanfolio-media fanfolio-cold fanfolio-public-images; do
+          mc mb --ignore-existing local/$$bucket
+        done
+
   mailpit:
     image: axllent/mailpit:latest
     ports:
