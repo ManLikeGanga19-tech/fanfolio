@@ -35,6 +35,10 @@ use Illuminate\Database\Eloquent\Model;
  * @property string|null $phash
  * @property array<string, mixed>|null $scan
  * @property string|null $failure
+ * @property string|null $processing_stage "transcoding" or "encrypting" (M4 PR 3)
+ * @property int|null $processing_percent
+ * @property string|null $poster_key in the private media bucket
+ * @property string|null $preview_key the heavily blurred still a locked post shows
  * @property CarbonImmutable|null $uploaded_at
  * @property CarbonImmutable|null $scanned_at
  * @property CarbonImmutable|null $ready_at
@@ -71,6 +75,7 @@ final class MediaAsset extends Model
             'part_bytes' => 'integer',
             'part_count' => 'integer',
             'duration_s' => 'integer',
+            'processing_percent' => 'integer',
             'width' => 'integer',
             'height' => 'integer',
             'scan' => 'array',

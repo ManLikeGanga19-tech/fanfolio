@@ -25,7 +25,7 @@ final class PublishImage implements ShouldBeUnique, ShouldQueue
 
     public function __construct(public readonly string $mediaId)
     {
-        $this->onQueue('media');
+        $this->onConnection('media')->onQueue('media');
     }
 
     /** Post media goes to transcoding instead (M4 PR 3). */

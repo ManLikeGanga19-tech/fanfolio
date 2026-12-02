@@ -10,6 +10,7 @@ use App\Modules\Media\Console\RequeueScans;
 use App\Modules\Media\Contracts\AbuseHashMatcher;
 use App\Modules\Media\Contracts\ContentClassifier;
 use App\Modules\Media\Contracts\DrmLicenseService;
+use App\Modules\Media\Contracts\ForensicMarker;
 use App\Modules\Media\Contracts\MalwareScanner;
 use App\Modules\Media\Contracts\MediaReview;
 use App\Modules\Media\Events\MediaScanned;
@@ -17,7 +18,9 @@ use App\Modules\Media\Events\MediaUploaded;
 use App\Modules\Media\Gateways\Fake\FakeAbuseHashMatcher;
 use App\Modules\Media\Gateways\Fake\FakeContentClassifier;
 use App\Modules\Media\Gateways\Fake\FakeDrmLicenseService;
+use App\Modules\Media\Gateways\Fake\FakeForensicMarker;
 use App\Modules\Media\Gateways\Fake\FakeMalwareScanner;
+use App\Modules\Media\Jobs\ProcessPostMedia;
 use App\Modules\Media\Jobs\PublishImage;
 use App\Modules\Media\Jobs\ScanUpload;
 use App\Modules\Media\Storage\ObjectStorage;
@@ -49,6 +52,7 @@ final class MediaServiceProvider extends ModuleServiceProvider
         $this->bindDriver(MalwareScanner::class, 'malware', ['fake' => FakeMalwareScanner::class]);
         $this->bindDriver(AbuseHashMatcher::class, 'abuse_hash', ['fake' => FakeAbuseHashMatcher::class]);
         $this->bindDriver(ContentClassifier::class, 'classifier', ['fake' => FakeContentClassifier::class]);
+        $this->bindDriver(ForensicMarker::class, 'forensic_marker', ['fake' => FakeForensicMarker::class]);
         $this->app->singleton(ObjectStorage::class, static fn (): ObjectStorage => S3ObjectStorage::fromConfig());
         $this->app->bind(MediaReview::class, ReviewMedia::class);
     }
@@ -66,6 +70,8 @@ final class MediaServiceProvider extends ModuleServiceProvider
         Event::listen(MediaUploaded::class, ScanUpload::forUpload(...));
         // D-08: a scanned profile photo or cover becomes a public image.
         Event::listen(MediaScanned::class, PublishImage::forScanned(...));
+        // Spec steps 4–7: scanned post media is transcoded, encrypted and stored (M4 PR 3).
+        Event::listen(MediaScanned::class, ProcessPostMedia::forScanned(...));
 
         if ($this->app->runningInConsole()) {
             $this->commands([AbortStaleUploads::class, RequeueScans::class]);

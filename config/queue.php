@@ -74,6 +74,20 @@ return [
             'after_commit' => false,
         ],
 
+        // The media worker pool's scan and media queues (M4). Scans of 20 GB files and
+        // transcoding run for hours, so a job is handed to another worker only after the
+        // longest one could have finished (fanfolio.media.processing_timeout_seconds plus
+        // a margin); with the 90 s default a busy job would be started twice. Tests run it
+        // synchronously (phpunit.xml).
+        'media' => [
+            'driver' => env('MEDIA_QUEUE_DRIVER', 'redis'),
+            'connection' => env('REDIS_QUEUE_CONNECTION', 'default'),
+            'queue' => 'media',
+            'retry_after' => (int) env('MEDIA_QUEUE_RETRY_AFTER', 21900),
+            'block_for' => null,
+            'after_commit' => false,
+        ],
+
     ],
 
     /*

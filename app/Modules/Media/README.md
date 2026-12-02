@@ -3,7 +3,7 @@
 Upload, scan, transcode, package, DRM keys, watermark and playback sessions.
 
 - **Owns tables:** `media_assets`, `media_renditions`, `drm_keys`, `playback_sessions`
-- **Publishes events:** `MediaScanned`, `MediaTranscoded`
+- **Publishes events:** `MediaUploaded`, `MediaScanned`, `MediaNeedsReview`, `MediaQuarantined`, `ProfileImageReady`, `MediaTranscoded`, `MediaReady`
 - **Public surface:** `App\Modules\Media\Contracts\*` and `App\Modules\Media\Events\*`. Everything else is private to this module.
 
 Other modules must not read or write these tables or use this module's models; architecture tests enforce this. Domain events implement `ShouldDispatchAfterCommit`.
@@ -21,7 +21,7 @@ Other modules must not read or write these tables or use this module's models; a
 
 ## The safety scan (M4 PR 2a)
 
-`MediaUploaded` queues `Jobs\ScanUpload` on the **`scan`** queue, worked by the `media-worker` container (the app plus FFmpeg; `queue:work redis --queue=scan,media`). `Actions\ScanMedia` then:
+`MediaUploaded` queues `Jobs\ScanUpload` on the **`scan`** queue, worked by the `media-worker` container (the app plus FFmpeg and Shaka Packager; `queue:work media --queue=scan,media`). The `media` queue connection hands a job to another worker only after 6 h 5 min (`MEDIA_QUEUE_RETRY_AFTER`), so a long scan or transcode is never started twice. `Actions\ScanMedia` then:
 
 1. downloads the original from ingest and runs `MalwareScanner` before anything parses it: infected → `rejected` (`malware`), deleted;
 2. reads what the file really is with `Support\MediaProbe` (ffprobe): unreadable → `rejected` (`unreadable`); a different kind from its name → `rejected` (`type_mismatch`);
@@ -42,3 +42,16 @@ When the scan sends a file to review, `Support\ReviewPreviews` (media worker, FF
 ## Profile photos and covers (D-08, M4 PR 2d)
 
 `POST /studio/uploads` with `purpose: avatar|cover` uploads a photo for any signed-in account (post media still needs a creator who may publish). The scan is the same; once it passes, `MediaScanned` (now with `purpose`) queues `Jobs\PublishImage` on the `media` queue: `Actions\PublishProfileImage` crops it (512 px square, or 1600 × 600 for a cover), strips metadata, stores it in the public-images bucket (`avatars/{id}.jpg`, `covers/{id}.jpg`, read through `fanfolio.media.public_images_url`), deletes the original and fires `ProfileImageReady`. A photo in review waits for a moderator like any file.
+
+## Transcode and package (M4 PR 3)
+
+`MediaScanned` for post media queues `Jobs\ProcessPostMedia` on the `media` queue. `Actions\ProcessMedia`:
+
+1. **Plans** the renditions (`Support\RenditionPlan`, `fanfolio.media.ladder`): H.264 240p, 360p, 480p, 720p, 1080p by the picture's **short side** (a portrait phone video gets the same quality as a landscape one), never above the source and never above `FANFOLIO_MEDIA_MAX_HEIGHT` (480 locally); a source under 240p keeps its own size; AAC 128 kbit/s audio when the video has sound. Photos become a **one-frame video** at 480p and 1080p. Audio files get AAC only.
+2. **Transcodes** with FFmpeg (`Support\Transcoder`): video in one run per variant (decode once, mark, split, scale), keyframes every 2 s at fixed times so segments line up across the ladder and both variants; metadata stripped; the poster (at most 1280 px) and the heavily blurred preview (640 px) a locked post shows. Progress (`processing_stage`, `processing_percent`) is written every 3 s and shown on Upload as "Transcoding 42%", then "Encrypting".
+3. **D-26 forensic variants:** video is transcoded and packaged twice, A and B, each marked by `Contracts\ForensicMarker` (an FFmpeg filter; the Fake lightens a corner by 4%: top-left for A, bottom-right for B). Photos and audio are packaged once (`main`).
+4. **Packages and encrypts** with Shaka Packager (`Support\Packager`): CMAF segments of 4 s, HLS (`master.m3u8`) and DASH (`manifest.mpd`), CENC `cbcs` with no clear lead. Keys come from `DrmLicenseService::createContentKey`: an **SD** key for renditions up to 480p and audio, an **HD** key for larger ones, so a software-DRM licence (SD key only) cannot open HD even if the manifest were edited. A and B share the keys and the IV, so their segments are interchangeable and one init segment serves both (they differ only in their creation times). Key material goes only to the packager; neither its command nor its output is logged.
+5. **Stores:** `{id}/a/…`, `{id}/b/…` (or `{id}/main/…`), `{id}/poster.jpg`, `{id}/preview.jpg` in the private media bucket; `media_renditions` rows (stream, profile, variant, playlist key, key id, size, bitrate, `hardware_only` above 480p) and `drm_keys` rows (key id, label, provider: **ids only**); the original is copied to the cold bucket and deleted from ingest.
+6. **Ready:** `ready`, `MediaTranscoded` (with the profiles) and `MediaReady`.
+
+FFmpeg or Packager failing on the file marks it `failed` (`transcode_failed` or `package_failed`) at once, the original kept in ingest; storage errors are retried, and out of retries it is `failed` (`processing_failed`). A rerun after a crash replaces the rows an earlier attempt wrote. `media:requeue-scans` (every 10 minutes) also queues processing again for a file with no progress for an hour. Shaka Packager is installed by `docker/shaka/install-packager.sh` (pinned version, SHA-256 checked) in the media images and in CI.

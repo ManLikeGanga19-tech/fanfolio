@@ -106,9 +106,12 @@ jobs:
           php artisan migrate:fresh --force
       - name: Architecture suite
         run: vendor/bin/pest --testsuite=Architecture
-      # The media probe's integration test reads generated test patterns with real FFmpeg.
-      - name: FFmpeg for the media tests
-        run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends ffmpeg
+      # The media tests run the real FFmpeg and Shaka Packager on generated test patterns
+      # (probe, review stills, transcoding and cbcs packaging).
+      - name: FFmpeg and Shaka Packager for the media tests
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends ffmpeg
+          sudo sh docker/shaka/install-packager.sh /usr/local/bin/packager
       - name: Full suite (parallel)
         run: vendor/bin/pest --parallel
 

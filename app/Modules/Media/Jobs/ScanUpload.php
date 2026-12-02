@@ -35,7 +35,7 @@ final class ScanUpload implements ShouldBeUnique, ShouldQueue
 
     public function __construct(public readonly string $mediaId)
     {
-        $this->onQueue('scan');
+        $this->onConnection('media')->onQueue('scan');
     }
 
     /** Queued by the listener for every finished upload. */
