@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Media\Providers;
 
+use App\Modules\Media\Actions\Library;
 use App\Modules\Media\Actions\ReviewMedia;
 use App\Modules\Media\Console\AbortStaleUploads;
 use App\Modules\Media\Console\RequeueScans;
@@ -12,6 +13,7 @@ use App\Modules\Media\Contracts\ContentClassifier;
 use App\Modules\Media\Contracts\DrmLicenseService;
 use App\Modules\Media\Contracts\ForensicMarker;
 use App\Modules\Media\Contracts\MalwareScanner;
+use App\Modules\Media\Contracts\MediaLibrary;
 use App\Modules\Media\Contracts\MediaReview;
 use App\Modules\Media\Events\MediaScanned;
 use App\Modules\Media\Events\MediaUploaded;
@@ -55,6 +57,7 @@ final class MediaServiceProvider extends ModuleServiceProvider
         $this->bindDriver(ForensicMarker::class, 'forensic_marker', ['fake' => FakeForensicMarker::class]);
         $this->app->singleton(ObjectStorage::class, static fn (): ObjectStorage => S3ObjectStorage::fromConfig());
         $this->app->bind(MediaReview::class, ReviewMedia::class);
+        $this->app->bind(MediaLibrary::class, Library::class);
     }
 
     public function boot(): void
