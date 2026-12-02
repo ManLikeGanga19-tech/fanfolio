@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Providers\Filament;
 
+use App\Modules\Content\Filament\Studio\LibraryPage;
 use App\Modules\Creators\Filament\Studio\StudioHome;
 use App\Modules\Creators\Http\Middleware\EnsureStudioAccess;
 use App\Modules\Identity\Http\Middleware\ApplyDisplayTimezone;
@@ -60,6 +61,7 @@ final class StudioPanelProvider extends PanelProvider
             ->pages([
                 StudioHome::class,
                 UploadPage::class,
+                LibraryPage::class,
                 EarningsPage::class,
             ])
             ->middleware([

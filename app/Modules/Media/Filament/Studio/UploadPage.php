@@ -16,6 +16,7 @@ use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Collection;
 use Livewire\Attributes\On;
+use Livewire\Attributes\Url;
 
 /**
  * Canvas StudioUpload (M4 PR 1): the drop zone and each file's progress. Files go from
@@ -38,6 +39,15 @@ final class UploadPage extends Page
 
     /** An upload this recent is still being sent by the browser that started it. */
     public const int LIVE_SECONDS = 120;
+
+    /** The post form beside the drop zone edits a post when the library links here with ?post=. */
+    #[Url(as: 'post')]
+    public ?string $editing = null;
+
+    public function getTitle(): string
+    {
+        return $this->editing === null ? 'New post' : 'Edit post';
+    }
 
     public function getSubheading(): string
     {
