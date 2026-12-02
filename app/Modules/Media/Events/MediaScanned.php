@@ -9,7 +9,8 @@ use Illuminate\Foundation\Events\Dispatchable;
 
 /**
  * The file passed malware, child-abuse hash and classifier checks (spec step 3) and may be
- * processed. Transcoding starts from this (M4 PR 3). It is still not visible to anyone.
+ * processed. Post media is transcoded (M4 PR 3); a profile photo or cover is published as
+ * a public image (D-08, M4 PR 2d). Until then it is not visible to anyone.
  */
 final readonly class MediaScanned implements ShouldDispatchAfterCommit
 {
@@ -19,5 +20,6 @@ final readonly class MediaScanned implements ShouldDispatchAfterCommit
         public string $mediaId,
         public string $ownerId,
         public string $kind,
+        public string $purpose = 'post',
     ) {}
 }

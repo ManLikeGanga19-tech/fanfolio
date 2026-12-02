@@ -38,3 +38,7 @@ See `docs/backend-spec.md` for the module's rules.
 ## Review (M4 PR 2c)
 
 When the scan sends a file to review, `Support\ReviewPreviews` (media worker, FFmpeg) stores `review/{id}/blurred.jpg` and up to four `review/{id}/frame-N.jpg` (at most 640 px) in the private media bucket. Quarantined files never get any. `Contracts\MediaReview` (`Actions\ReviewMedia`): `details()`, `still()` (only while in review), `approve()` (to processing, `MediaScanned`), `remove()` (rejected, `removed_by_moderator`, original deleted). Both delete the stills and are audited.
+
+## Profile photos and covers (D-08, M4 PR 2d)
+
+`POST /studio/uploads` with `purpose: avatar|cover` uploads a photo for any signed-in account (post media still needs a creator who may publish). The scan is the same; once it passes, `MediaScanned` (now with `purpose`) queues `Jobs\PublishImage` on the `media` queue: `Actions\PublishProfileImage` crops it (512 px square, or 1600 × 600 for a cover), strips metadata, stores it in the public-images bucket (`avatars/{id}.jpg`, `covers/{id}.jpg`, read through `fanfolio.media.public_images_url`), deletes the original and fires `ProfileImageReady`. A photo in review waits for a moderator like any file.

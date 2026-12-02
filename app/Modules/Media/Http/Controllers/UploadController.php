@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Media\Http\Controllers;
 
 use App\Modules\Media\Actions\Uploads;
+use App\Modules\Media\Enums\MediaPurpose;
 use App\Modules\Media\Exceptions\UploadRefused;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -24,14 +25,18 @@ final readonly class UploadController
         $data = Validator::make($request->all(), [
             'filename' => ['required', 'string', 'max:1000'],
             'size' => ['required', 'integer', 'min:1'],
+            // D-08: a profile photo or cover instead of post media.
+            'purpose' => ['nullable', 'string', 'in:post,avatar,cover'],
         ]);
 
         if ($data->fails()) {
             return $this->problem(UploadRefused::invalid('Send the file name and size.'));
         }
 
-        return $this->attempt(function () use ($request): JsonResponse {
-            $asset = $this->uploads->start($this->user($request), $request->string('filename')->toString(), $request->integer('size'));
+        $purpose = MediaPurpose::tryFrom($request->string('purpose')->toString()) ?? MediaPurpose::Post;
+
+        return $this->attempt(function () use ($request, $purpose): JsonResponse {
+            $asset = $this->uploads->start($this->user($request), $request->string('filename')->toString(), $request->integer('size'), $purpose);
 
             return response()->json([
                 'id' => $asset->id,

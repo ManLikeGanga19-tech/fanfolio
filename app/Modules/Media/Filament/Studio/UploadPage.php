@@ -6,6 +6,7 @@ namespace App\Modules\Media\Filament\Studio;
 
 use App\Modules\Media\Actions\Uploads;
 use App\Modules\Media\Enums\MediaKind;
+use App\Modules\Media\Enums\MediaPurpose;
 use App\Modules\Media\Enums\MediaStatus;
 use App\Modules\Media\Exceptions\UploadRefused;
 use App\Modules\Media\Models\MediaAsset;
@@ -53,6 +54,8 @@ final class UploadPage extends Page
     {
         return MediaAsset::query()
             ->where('owner_id', $this->ownerId())
+            // Profile photos and covers (D-08) are not post media.
+            ->where('purpose', MediaPurpose::Post)
             ->where('status', '!=', MediaStatus::Cancelled)
             // A removed file shows only when it was a copy of one already uploaded (D-28).
             ->where(static function ($query): void {
