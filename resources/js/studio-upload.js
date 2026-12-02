@@ -298,7 +298,7 @@ export function initStudioUpload() {
 
             active.delete(job);
             view.item.remove();
-            window.Livewire?.dispatch('media-upload-finished');
+            window.Livewire?.dispatch('media-upload-finished', { id: job.id });
         } catch (error) {
             const cancelled = job.cancelled;
             active.delete(job);

@@ -32,7 +32,9 @@
     };
 @endphp
 <x-filament-panels::page>
-    <div class="flex max-w-3xl flex-col gap-4">
+    {{-- Canvas: the drop zone and files on the left, the post details (Content module) beside them. --}}
+    <div class="grid items-start gap-6 lg:grid-cols-2">
+    <div class="flex min-w-0 flex-col gap-4 lg:col-start-1 lg:row-start-1">
         <label for="media-files" data-media-drop
             class="flex min-h-60 cursor-pointer flex-col items-center justify-center gap-2.5 rounded-lg border-[1.5px] border-dashed border-border-strong bg-surface px-6 py-8 text-center transition-colors focus-within:border-brand focus-within:ring-2 focus-within:ring-brand data-dragging:border-brand data-dragging:bg-surface-raised">
             <x-ui.illustration name="upload-media" :size="96" />
@@ -121,5 +123,8 @@
                 </li>
             @endforeach
         </ul>
+    </div>
+
+    @livewire('content.post-form', ['post' => $this->editing])
     </div>
 </x-filament-panels::page>

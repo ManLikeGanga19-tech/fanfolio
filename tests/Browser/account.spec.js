@@ -255,6 +255,23 @@ test('signed-in pages pass axe and keep a visible focus ring', async ({ page, br
     await expect(page.getByRole('heading', { name: 'New post' })).toBeVisible();
     await expect(page.getByText('Drop photos or videos here')).toBeVisible();
     await expect(page.getByLabel(/Drop photos or videos here/)).toBeAttached();
+    // The post details beside it (M4 PR 4b): a draft with no files can be saved.
+    await expect(page.getByRole('heading', { name: 'People in this post' })).toBeVisible();
+    await page.getByRole('textbox', { name: 'Caption' }).fill('Accessibility check draft');
+    await page.getByRole('radio', { name: /Pay-per-view/ }).check();
+    await expect(page.getByLabel('Price in credits')).toBeVisible();
+    await expectNoAxeViolations(page);
+    await expectVisibleFocusOnTab(page, { maxSteps: 80 });
+    await page.getByRole('radio', { name: /Subscribers only/ }).check();
+    await page.getByRole('button', { name: 'Save draft' }).click();
+    await expect(page.getByText('Draft saved')).toBeVisible();
+
+    // Studio · Content library (canvas StudioLibrary, M4 PR 4b).
+    await page.goto('/studio/library');
+    await expect(page.getByRole('heading', { name: 'Content library' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Continue Accessibility check draft' })).toBeVisible();
+    await page.getByRole('button', { name: /Drafts/ }).click();
+    await expect(page.getByRole('button', { name: /Drafts/ })).toHaveAttribute('aria-pressed', 'true');
     await expectNoAxeViolations(page);
     await expectVisibleFocusOnTab(page, { maxSteps: 60 });
 
