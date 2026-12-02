@@ -42,6 +42,8 @@
         <server name="MAIL_MAILER" value="array" force="true"/>
         <env name="QUEUE_CONNECTION" value="sync" force="true"/>
         <server name="QUEUE_CONNECTION" value="sync" force="true"/>
+        <env name="MEDIA_QUEUE_DRIVER" value="sync" force="true"/>
+        <server name="MEDIA_QUEUE_DRIVER" value="sync" force="true"/>
         <env name="SESSION_DRIVER" value="array" force="true"/>
         <server name="SESSION_DRIVER" value="array" force="true"/>
         <env name="BROADCAST_CONNECTION" value="null" force="true"/>

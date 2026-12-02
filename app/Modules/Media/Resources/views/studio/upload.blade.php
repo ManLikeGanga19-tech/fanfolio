@@ -7,15 +7,24 @@
     $polling = $files->contains(fn ($asset) => $asset->status->inProgress());
     $pill = 'inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-full bg-surface-raised px-2.5 text-small font-semibold';
     // The canvas steps after the upload: Scanned → Transcoding → Encrypt → Ready.
-    $steps = static function (MediaStatus $status): array {
+    $steps = static function (MediaStatus $status, ?string $stage, ?int $percent): array {
         $names = [['Waiting to scan', 'Scanning', '✓ Scanned'], ['Transcoding', 'Transcoding', '✓ Transcoded'], ['Encrypt', 'Encrypting', '✓ Encrypted'], ['Ready', 'Ready', '✓ Ready']];
-        // Index of the step in progress: uploaded and scanning → 0, processing → 1, ready → all done.
-        $current = match ($status) { MediaStatus::Uploaded, MediaStatus::Scanning => 0, MediaStatus::Processing => 1, default => 4 };
+        // Index of the step in progress: uploaded and scanning → 0, processing → 1 (transcoding)
+        // or 2 (encrypting), ready → all done.
+        $current = match ($status) {
+            MediaStatus::Uploaded, MediaStatus::Scanning => 0,
+            MediaStatus::Processing => $stage === 'encrypting' ? 2 : 1,
+            default => 4,
+        };
         $out = [];
         foreach ($names as $i => [$waiting, $doing, $done]) {
             $out[] = match (true) {
                 $i < $current || $current === 4 => ['label' => $done, 'state' => 'done'],
-                $i === $current => ['label' => $status === MediaStatus::Uploaded ? $waiting : $doing, 'state' => 'current'],
+                $i === $current => ['label' => match (true) {
+                    $status === MediaStatus::Uploaded => $waiting,
+                    $i === 1 && $percent !== null => "{$doing} {$percent}%",
+                    default => $doing,
+                }, 'state' => 'current'],
                 default => ['label' => $names[$i][0], 'state' => 'todo'],
             };
         }
@@ -77,7 +86,11 @@
                     @if ($stopped)
                         <p class="text-small text-warning">Upload stopped. Choose the file again to upload it.</p>
                     @elseif ($file->status === MediaStatus::Failed)
-                        <p class="text-small text-danger">{{ $file->failure === 'scan_failed' ? "The safety scan didn't finish. Remove it and upload the file again." : "The upload didn't finish. Remove it and try again." }}</p>
+                        <p class="text-small text-danger">{{ match ($file->failure) {
+                            'scan_failed' => "The safety scan didn't finish. Remove it and upload the file again.",
+                            'transcode_failed', 'package_failed', 'processing_failed' => "We couldn't prepare this file for playback. Export it again as MP4, JPG or MP3, remove this one and upload it again.",
+                            default => "The upload didn't finish. Remove it and try again.",
+                        } }}</p>
                     @elseif ($duplicate)
                         <div class="flex flex-wrap gap-2"><span class="{{ $pill }} text-ink-muted">Already uploaded</span></div>
                         <p class="text-small text-ink-muted">This file is already in your uploads, so this copy wasn't kept.</p>
@@ -92,7 +105,7 @@
                         <p class="text-small text-ink-muted">This file can't be used on FanFolio.</p>
                     @else
                         <ol class="flex flex-wrap gap-2" aria-label="Progress">
-                            @foreach ($steps($file->status) as $step)
+                            @foreach ($steps($file->status, $file->processing_stage, $file->processing_percent) as $step)
                                 <li @class([
                                     $pill,
                                     'text-success' => $step['state'] === 'done',

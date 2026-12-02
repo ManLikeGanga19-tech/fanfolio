@@ -125,6 +125,27 @@ return [
         'upload_url_ttl_minutes' => 15,
         'software_drm_max_height' => 480,
 
+        // M4 PR 3, spec "Transcode": an H.264 + AAC ladder from 240p to 1080p, by the
+        // picture's short side, never above the source. Height => video kbit/s.
+        'ladder' => [240 => 400, 360 => 800, 480 => 1400, 720 => 2800, 1080 => 5000],
+        // Locally the ladder stops at 480p to spare memory (plan "Pipeline" step 3).
+        'max_height' => (int) env('FANFOLIO_MEDIA_MAX_HEIGHT', 1080),
+        // Photos become a one-frame video (spec), in these sizes.
+        'photo_heights' => [480, 1080],
+        'photo_kbps' => 2000,
+        'audio_kbps' => 128,
+        'x264_preset' => env('FANFOLIO_MEDIA_X264_PRESET', 'veryfast'),
+        // Every segment starts on a keyframe at the same times in every rendition and in
+        // both A/B variants (D-26), so the edge can swap them segment by segment.
+        'keyframe_seconds' => 2,
+        'segment_seconds' => 4,
+        // PSSH boxes Shaka Packager writes. "CommonSystem" is what clear-key reads; the
+        // DRM provider (not chosen) will name its systems here.
+        'protection_systems' => env('FANFOLIO_MEDIA_PROTECTION_SYSTEMS', 'CommonSystem'),
+        // A 20 GB 4K original packaged twice takes hours; the media queue connection's
+        // retry_after (config/queue.php) is longer than this.
+        'processing_timeout_seconds' => 21600,
+
         // D-29: generous limits so creators can upload high-quality originals.
         'limits' => [
             'video_bytes' => 20 * 1024 * 1024 * 1024,
@@ -218,6 +239,8 @@ return [
         'malware' => env('FANFOLIO_MALWARE_DRIVER', 'fake'),
         'abuse_hash' => env('FANFOLIO_ABUSE_HASH_DRIVER', 'fake'),
         'classifier' => env('FANFOLIO_CLASSIFIER_DRIVER', 'fake'),
+        // D-26: the forensic A/B watermark; an invisible-watermark vendor is not chosen.
+        'forensic_marker' => env('FANFOLIO_FORENSIC_MARKER_DRIVER', 'fake'),
         'leak_crawler' => env('FANFOLIO_LEAK_CRAWLER_DRIVER', 'fake'),
     ],
 

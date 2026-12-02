@@ -14,6 +14,7 @@ final readonly class ProbedMedia
         public ?int $width = null,
         public ?int $height = null,
         public ?int $durationMs = null,
+        public bool $hasAudio = false,
     ) {}
 
     public function durationSeconds(): ?int

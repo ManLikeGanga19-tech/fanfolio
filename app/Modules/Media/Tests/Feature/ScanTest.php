@@ -6,6 +6,7 @@ use App\Modules\Media\Actions\ScanMedia;
 use App\Modules\Media\Contracts\Data\Classification;
 use App\Modules\Media\Contracts\Data\ClassifierVerdict;
 use App\Modules\Media\Enums\MediaKind;
+use App\Modules\Media\Enums\MediaPurpose;
 use App\Modules\Media\Enums\MediaStatus;
 use App\Modules\Media\Events\MediaNeedsReview;
 use App\Modules\Media\Events\MediaQuarantined;
@@ -13,6 +14,8 @@ use App\Modules\Media\Events\MediaScanned;
 use App\Modules\Media\Events\MediaUploaded;
 use App\Modules\Media\Filament\Studio\UploadPage;
 use App\Modules\Media\Gateways\Fake\FakeMalwareScanner;
+use App\Modules\Media\Jobs\ProcessPostMedia;
+use App\Modules\Media\Jobs\PublishImage;
 use App\Modules\Media\Jobs\ScanUpload;
 use App\Modules\Media\Models\MediaAsset;
 use App\Modules\Media\Support\PerceptualHash;
@@ -237,12 +240,26 @@ it('queues the scan again for uploads that waited too long, and only those', fun
     $missed->forceFill(['updated_at' => now()->subMinutes(11)])->saveQuietly();
     uploadedFile($this->creator->id, 'just arrived');
     $processing = uploadedFile($this->creator->id, 'moving');
-    $processing->forceFill(['status' => MediaStatus::Processing, 'updated_at' => now()->subHour()])->saveQuietly();
+    $processing->forceFill(['status' => MediaStatus::Processing, 'updated_at' => now()->subMinutes(30)])->saveQuietly();
 
-    $this->artisan('media:requeue-scans')->expectsOutput('Queued 1 scan(s) again.')->assertSuccessful();
+    $this->artisan('media:requeue-scans')->expectsOutput('Queued 1 file(s) again.')->assertSuccessful();
 
     Queue::assertPushedOn('scan', ScanUpload::class, fn (ScanUpload $job): bool => $job->mediaId === $missed->id);
     Queue::assertPushed(ScanUpload::class, 1);
+    Queue::assertNotPushed(ProcessPostMedia::class);
+});
+
+it('queues processing again when it has written no progress for an hour', function (): void {
+    Queue::fake();
+    $post = uploadedFile($this->creator->id, 'stalled post');
+    $post->forceFill(['status' => MediaStatus::Processing, 'updated_at' => now()->subMinutes(61)])->saveQuietly();
+    $avatar = uploadedFile($this->creator->id, 'stalled avatar');
+    $avatar->forceFill(['status' => MediaStatus::Processing, 'purpose' => MediaPurpose::Avatar, 'updated_at' => now()->subMinutes(61)])->saveQuietly();
+
+    $this->artisan('media:requeue-scans')->expectsOutput('Queued 2 file(s) again.')->assertSuccessful();
+
+    Queue::assertPushedOn('media', ProcessPostMedia::class, fn (ProcessPostMedia $job): bool => $job->mediaId === $post->id);
+    Queue::assertPushedOn('media', PublishImage::class, fn (PublishImage $job): bool => $job->mediaId === $avatar->id);
 });
 
 it('runs the scan from the queued job', function (): void {

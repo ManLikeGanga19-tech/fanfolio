@@ -18,7 +18,7 @@ function ffprobeSays(array $data): void
     Process::fake(['*ffprobe*' => Process::result((string) json_encode($data))]);
 }
 
-it('reads a video: kind, size and duration in milliseconds', function (): void {
+it('reads a video: kind, size, duration in milliseconds and whether it has sound', function (): void {
     ffprobeSays(['format' => ['format_name' => 'mov,mp4,m4a,3gp,3g2,mj2', 'duration' => '12.3456'], 'streams' => [
         ['codec_type' => 'video', 'width' => 1920, 'height' => 1080],
         ['codec_type' => 'audio'],
@@ -26,8 +26,11 @@ it('reads a video: kind, size and duration in milliseconds', function (): void {
 
     $probed = (new MediaProbe)->probe('/tmp/x');
 
-    expect($probed)->toEqual(new ProbedMedia(MediaKind::Video, 1920, 1080, 12345))
+    expect($probed)->toEqual(new ProbedMedia(MediaKind::Video, 1920, 1080, 12345, true))
         ->and($probed->durationSeconds())->toBe(12);
+
+    ffprobeSays(['format' => ['format_name' => 'mov,mp4', 'duration' => '3'], 'streams' => [['codec_type' => 'video', 'width' => 640, 'height' => 360]]]);
+    expect((new MediaProbe)->probe('/tmp/x')->hasAudio)->toBeFalse();
 });
 
 it('reads a photo and an audio file, ignoring cover art', function (): void {

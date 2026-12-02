@@ -58,6 +58,7 @@ final class MediaProbe
             $video !== null && is_numeric($video['width'] ?? null) ? (int) $video['width'] : null,
             $video !== null && is_numeric($video['height'] ?? null) ? (int) $video['height'] : null,
             $isImage ? null : $this->milliseconds($data['format']['duration'] ?? null),
+            $audio !== null,
         );
     }
 

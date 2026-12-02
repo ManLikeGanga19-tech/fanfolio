@@ -55,7 +55,7 @@ services:
       dockerfile: docker/php/Dockerfile
       target: media-dev
     image: fanfolio-media:dev
-    command: ["php", "artisan", "queue:work", "redis", "--queue=scan,media", "--timeout=3600", "--sleep=1"]
+    command: ["php", "artisan", "queue:work", "media", "--queue=scan,media", "--timeout=21600", "--sleep=1"]
     environment:
       DB_HOST: postgres
       DB_READ_HOSTS: postgres

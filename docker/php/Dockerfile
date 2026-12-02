@@ -1,6 +1,14 @@
 # syntax=docker/dockerfile:1.7
 # One image, several process types: web (Octane), horizon, scheduler, reverb; plus the
-# media-worker image (the same app with FFmpeg) for the scan and transcoding pool.
+# media-worker image (the same app with FFmpeg and Shaka Packager) for the scan and
+# transcoding pool.
+
+# ---- Shaka Packager (locked stack): the release binary, pinned and checksum-checked in
+#      docker/shaka/install-packager.sh (CI uses the same script) ----
+FROM debian:bookworm-slim AS shaka
+COPY docker/shaka/install-packager.sh /install-packager.sh
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl \
+    && sh /install-packager.sh /packager
 
 FROM php:8.4-cli-bookworm AS base
 
@@ -29,10 +37,11 @@ ENTRYPOINT ["fanfolio-entrypoint"]
 # --watch reloads the workers when PHP, config, routes or .env change.
 CMD ["php", "artisan", "octane:start", "--server=swoole", "--host=0.0.0.0", "--port=8000", "--watch"]
 
-# ---- local media worker: FFmpeg for the scan and transcoding pool (spec "Uploads and
-#      transcoding": a separate worker pool) ----
+# ---- local media worker: FFmpeg and Shaka Packager for the scan and transcoding pool
+#      (spec "Uploads and transcoding": a separate worker pool) ----
 FROM dev AS media-dev
 RUN apt-get update     && apt-get install -y --no-install-recommends ffmpeg     && rm -rf /var/lib/apt/lists/*
+COPY --from=shaka /packager /usr/local/bin/packager
 
 # ---- PHP packages the asset build reads (the admin theme imports Filament's CSS) ----
 FROM composer:2 AS vendor
@@ -62,9 +71,11 @@ USER app
 EXPOSE 8000
 CMD ["php", "artisan", "octane:start", "--server=swoole", "--host=0.0.0.0", "--port=8000"]
 
-# ---- production media worker: the app plus FFmpeg, working the scan and media queues ----
+# ---- production media worker: the app plus FFmpeg and Shaka Packager, working the scan
+#      and media queues on their own connection (long jobs; see config/queue.php) ----
 FROM prod AS media
 USER root
 RUN apt-get update     && apt-get install -y --no-install-recommends ffmpeg     && rm -rf /var/lib/apt/lists/*
+COPY --from=shaka /packager /usr/local/bin/packager
 USER app
-CMD ["php", "artisan", "queue:work", "redis", "--queue=scan,media", "--timeout=3600", "--tries=3", "--max-jobs=100"]
+CMD ["php", "artisan", "queue:work", "media", "--queue=scan,media", "--timeout=21600", "--tries=3", "--max-jobs=100"]
