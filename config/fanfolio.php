@@ -102,6 +102,11 @@ return [
         'path' => 'studio',
     ],
 
+    // M4 PR 4: posts (Content module).
+    'content' => [
+        'caption_max_chars' => 2000,
+    ],
+
     // SEC-15: the /admin panel. Staff only, MFA always, from allowed addresses only.
     'admin' => [
         'path' => 'admin',
